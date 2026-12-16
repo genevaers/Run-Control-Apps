@@ -71,7 +71,7 @@ public class AnalyserDriver {
 		Path root = Paths.get(GersConfigration.getCurrentWorkingDirectory());
 		ltCoverageAnalyser = new LTCoverageAnalyser();
 		if (GersConfigration.isCompare()) {
-			logger.atInfo().log("We are in compare mode.... best figure out how to do this");
+			logger.atInfo().log("We are in compare mode....");
 			compareRunControlFiles(root);
 		} else {
 			if (GersConfigration.isXltReport()) {
@@ -117,7 +117,7 @@ public class AnalyserDriver {
 				generateJLTDiffReport(root, xlt1, xlt2);
 			}
 		} catch (Exception e) {
-			logger.atSevere().log("Problem comparing run ontrol files. %s", e.getMessage());
+			logger.atSevere().log("Problem comparing run control files. %s", e.getMessage());
 			status = Status.ERROR;
 		}
 	}
@@ -251,7 +251,7 @@ public class AnalyserDriver {
 		logger.atInfo().log("JLT Tree built from %s", rc1.toString());
 		//Records2Dot.write(recordsRoot, root.resolve("JLT1records.gv"));
 		fa.readLT(root, recordsRoot, true, GersConfigration.JLTOLD_DDNAME);
-		logger.atInfo().log("JLT Tree added to from %s", rc2.toString());
+		logger.atInfo().log("JLT Tree added from %s", rc2.toString());
 		//Records2Dot.write(recordsRoot, root.resolve("JLTrecords.gv"));
 		switch (GersConfigration.getReportFormat()) {
 			case "TXT":
@@ -280,7 +280,7 @@ public class AnalyserDriver {
 		logger.atInfo().log("XLT Tree built from %s", rc1.toString());
 		Records2Dot.write(recordsRoot, root.resolve("xlt1records.gv"));
 		fa.readLT(root, recordsRoot, true, GersConfigration.XLTOLD_DDNAME);
-		logger.atInfo().log("XLT Tree added to from %s", rc2.toString());
+		logger.atInfo().log("XLT Tree added from %s", rc2.toString());
 		// Records2Dot.write(recordsRoot, root.resolve("xltrecords.gv"));
 		switch (GersConfigration.getReportFormat()) {
 			case "TXT":
@@ -308,11 +308,11 @@ public class AnalyserDriver {
 		VDPRecordsHTMLWriter vdprw = new VDPRecordsHTMLWriter();
 		vdprw.setIgnores();
 		//vdprw.writeFromRecordNodes(recordsRoot, "VDP1.html");
-		//Records2Dot.write(recordsRoot, root.resolve("records1.gv"));
+//		Records2Dot.write(recordsRoot, root.resolve("records1.gv"));
 		Path vdp2p = root.resolve(GersConfigration.VDPOLD_DDNAME);
 		fa.readVDP(vdp2p, GersConfigration.VDPOLD_DDNAME, recordsRoot, true);
-		logger.atInfo().log("VDP Tree added to from %s", rc2.toString());
-		//Records2Dot.write(recordsRoot, root.resolve("records.gv"));
+		logger.atInfo().log("VDP Tree added from %s", rc2.toString());
+		Records2Dot.write(recordsRoot, root.resolve("records.gv"));
 		switch(GersConfigration.getReportFormat()) {
 			case "TXT":
 			case "TEXT":

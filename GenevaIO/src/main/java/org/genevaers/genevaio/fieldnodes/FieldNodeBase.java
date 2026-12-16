@@ -28,6 +28,7 @@ import java.util.TreeMap;
 public class FieldNodeBase {
     public enum FieldNodeType {
         RECORD("Record"), 
+        CONTEXT("Context"), 
         STRINGFIELD("String"),
         NUMBERFIELD("Number"), 
         METADATA("Metadata"), 
@@ -119,7 +120,12 @@ public class FieldNodeBase {
             cmpNode.setState(ComparisonState.INSTANCE);
         } else {
             cmpNode.setState(ComparisonState.DIFF);
-            cmpNode.getParent().setState(ComparisonState.DIFF);
+            //Propogate up the tree
+            FieldNodeBase p = cmpNode.getParent();
+            while (p != null) {
+                p.setState(ComparisonState.DIFF);
+                p = p.getParent();
+            }
         }
         return cmpNode;
     }

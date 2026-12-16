@@ -2,10 +2,13 @@
     "java.configuration.updateBuildConfiguration": "automatic",
     "java.project.sourcePaths": [
         "RunControlGenerator",
+        "RunControlAnalyser",
         "Repository",
         "GenevaIO",
-        "Compilers"
+        "Compilers",
+        "RCApps"
     ],
     "java.project.explorer.showNonJavaResources": true,
-    "cSpell.customDictionaries": {}
+    "cSpell.customDictionaries": {},
+    "java.compile.nullAnalysis.mode": "automatic"
 }

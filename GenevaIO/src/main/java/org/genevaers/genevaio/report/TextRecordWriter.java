@@ -20,8 +20,12 @@ package org.genevaers.genevaio.report;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+
 import org.genevaers.genevaio.fieldnodes.ComparisonState;
+import org.genevaers.genevaio.fieldnodes.ContextNode;
 import org.genevaers.genevaio.fieldnodes.FieldNodeBase;
 import org.genevaers.genevaio.fieldnodes.MetadataNode;
 import org.genevaers.genevaio.fieldnodes.NumericFieldNode;
@@ -35,6 +39,8 @@ public abstract class TextRecordWriter {
 	private static final FluentLogger logger = FluentLogger.forEnclosingClass();
 	
 	protected Map<String, Boolean> ignoreTheseDiffs = new HashMap<>();
+	protected Map<String, String> rewrites = new HashMap<>();
+	protected Set<String> ignoreField = new HashSet<>();
 	protected int numDiffs;
 
 	public abstract void setIgnores();
@@ -51,35 +57,90 @@ public abstract class TextRecordWriter {
 		logger.atInfo().log("Report written for %s", filename);
 	}
 
-	protected void writeField(FieldNodeBase f, Writer fw, boolean compareMode) throws IOException {
-		switch(f.getFieldNodeType()) {
-			case FUNCCODE:
+	protected void writeFieldNameValuePair(FieldNodeBase f, Writer fw, boolean compareMode) throws IOException {
+		if(!ignoreField.contains(f.getName())) {
+			switch(f.getFieldNodeType()) {
+				case FUNCCODE:
+					break;
+				case METADATA:
+					break;
+				case CONTEXT:
+//				fw.write(String.format("%s\n", ((ContextNode) f).getContexString()));
+					break;
+				case NOCOMPONENT:
+					break;
+				case NUMBERFIELD:
+					String nname = rewrites.get(f.getName());
+					fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), nname != null ? nname : f.getName(),((NumericFieldNode) f).getValueString()));
 				break;
-			case METADATA:
-				break;
-			case NOCOMPONENT:
-				break;
-			case NUMBERFIELD:
-			fw.write(String.format("%s    %-19s: %s\n", highlightDiff(f, compareMode), f.getName(),((NumericFieldNode) f).getValueString()));
-			break;
-			case RECORD:
-				break;
-			case RECORDPART:
-				break;
-			case ROOT:
-				break;
-			case STRINGFIELD:
-			fw.write(String.format("%s    %-19s: %s\n", highlightDiff(f, compareMode), f.getName(),((StringFieldNode) f).getValue( )));
-				break;
-			case VIEW:
-				break;
-			default:
-				break;
+				case RECORD:
+					break;
+				case RECORDPART:
+					break;
+				case ROOT:
+					break;
+				case STRINGFIELD:
+					String name = rewrites.get(f.getName());
+					fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), name != null ? name : f.getName(),((StringFieldNode) f).getValue( )));
+					break;
+				case VIEW:
+					break;
+				default:
+					break;
 
+			}
+			if(f.getState() == ComparisonState.DIFF) {
+				numDiffs++;
+			}
 		}
-		if(f.getState() == ComparisonState.DIFF) {
-			numDiffs++;
-		}
+	}
+
+	protected void writeFieldNameValuePairWithOveride(FieldNodeBase f, String indent, String override, Writer fw, boolean compareMode) throws IOException {
+			if(compareMode) {
+				if(f.getState() == ComparisonState.DIFF) {
+					numDiffs++;
+					switch(f.getFieldNodeType()) {
+						case NUMBERFIELD:
+							fw.write(String.format("%s%-20s %s\n", indent, override,((NumericFieldNode) f).getValueString()));
+							//fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((NumericFieldNode) f).getValueString()));
+						break;
+						case STRINGFIELD:
+							fw.write(String.format("%sVDPOLD: %-20s %s\n", indent, override,((StringFieldNode) f).getValue( )));
+							fw.write(String.format("%sVDPNEW: %-20s %s\n", indent, override,((StringFieldNode) f).getDiffValue()));
+							break;
+						default:
+							break;
+					}
+				}
+			} else {
+				switch(f.getFieldNodeType()) {
+					case NUMBERFIELD:
+						fw.write(String.format("%s%-20s %s\n", indent, override,((NumericFieldNode) f).getValueString()));
+						//fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((NumericFieldNode) f).getValueString()));
+					break;
+					case STRINGFIELD:
+						fw.write(String.format("%s%-20s %s\n", indent, override,((StringFieldNode) f).getValue( )));
+	//					fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((StringFieldNode) f).getValue( )));
+						break;
+					default:
+						break;
+
+				}
+			}
+	}
+
+	protected void writeManualField(String indent, String name, String value, Writer fw, boolean compareMode) throws IOException {
+			fw.write(String.format("%s%-20s %s\n", indent, name, value));
+	}
+
+	protected void writeManualFieldDiff(String indent, String name, String value, String diff, Writer fw) throws IOException {
+			fw.write(String.format("%s%-20s\n", indent, name));
+			fw.write(String.format("%s%-21s VDPOLD: %s\n", indent, name, value));
+			fw.write(String.format("%s%-21s VDPNEW: %s\n", indent, name, diff));
+	}
+
+	protected void writeSubheading(String h, Writer fw) throws IOException {
+		fw.write(String.format("  %s\n", h));
 	}
 
 	private String highlightDiff(FieldNodeBase f, boolean compareMode) {

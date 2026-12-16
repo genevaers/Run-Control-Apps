@@ -23,11 +23,15 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import com.google.common.flogger.FluentLogger;
 import com.google.common.flogger.StackSize;
 
+import org.genevaers.genevaio.fieldnodes.ContextNode;
+import org.genevaers.genevaio.fieldnodes.FieldNodeBase;
 import org.genevaers.genevaio.fieldnodes.MetadataNode;
 import org.genevaers.genevaio.fieldnodes.RecordNode;
 import org.genevaers.genevaio.fieldnodes.RootTypeFactory;
@@ -83,8 +87,27 @@ public class VDPFileReader{
 	private short currentType;
 
 	private RecordNode currentTypeRoot;
+	private int currentLRID;
 
-	private ViewFieldNode currentViewNode;
+	private ContextNode lrContext; 
+	private FieldNodeBase lrsroot;
+	private RecordNode currentLR_Record;
+	private MetadataNode currentLRFields;
+
+	private RecordNode currentViewNode;
+	private ViewFieldNode currentColumnNode;
+
+	private static Map<Integer, FieldNodeBase> lrNodes = new TreeMap<>();
+	private static Map<Integer, FieldNodeBase> viewNodes = new TreeMap<>();
+	private static Map<Integer, FieldNodeBase> columnNodes = new TreeMap<>();
+
+	private ContextNode pfContext;
+
+	private ContextNode lkContext;
+
+	private ContextNode vwContext;
+
+
 	
 	public VDPFileReader() {}
 
@@ -228,36 +251,198 @@ public class VDPFileReader{
 		default:
 			logger.atWarning().log("Rec Num " + numrecords + " Ignoring type" + recType);
 		}
-		buildTreeIfNeeded(recType,vdpObject, viewID);
+		buildTreeIfNeeded(recType, vdpObject, viewID);
 	}
 
+	//For the comparision report we need to organise the record trees as children of their parents
+	//View has view Columns, has view column sources etc
+	//Will make for a more readable report anyway
+	//
+	//Remembering the C++ way of doing this we will need different node types.
+	//Headers and sub headers - Those that are printed in the report to provide context of a difference
+	//We could just add a context flag to each node? Name nodes and record ID nodes... 
 	private void buildTreeIfNeeded(short recType, VDPFileObject vdpObject, int viewID) {
 		if(recordsRoot != null) {
 			if(currentType != recType) {
 				currentType = recType;
-				if(viewID > 0) {
-					currentViewNode = checkAndGetViewNode(viewID);
+			// 	if(viewID > 0) {
+			// 		currentViewNode = checkAndGetViewNode(viewID);
+			// 		currentTypeRoot = RootTypeFactory.getRecordNodeForType(recType);
+			// 		currentTypeRoot = (RecordNode) currentViewNode.add(currentTypeRoot, compare);
+			// 	} else {
 					currentTypeRoot = RootTypeFactory.getRecordNodeForType(recType);
-					currentTypeRoot = (RecordNode) currentViewNode.add(currentTypeRoot, compare);
-				} else {
-					currentTypeRoot = RootTypeFactory.getRecordNodeForType(recType);
-					currentTypeRoot = (RecordNode) recordsRoot.add(currentTypeRoot, compare);
-				}
+			// 		currentTypeRoot = (RecordNode) recordsRoot.add(currentTypeRoot, compare);
+			// 	}
 			}
-			vdpObject.addRecordNodes(currentTypeRoot, compare);
+			buildVDPHeirachy(vdpObject);
 		}
+		
 	}
 
-	private ViewFieldNode checkAndGetViewNode(int viewID) {
-		if(currentViewID != viewID) {
-			currentViewID = viewID;
-			currentViewNode = new ViewFieldNode();
-			currentViewNode.setName("View" + viewID);
-			currentViewNode.setTypeNumber(1000);
-			currentViewNode = (ViewFieldNode) recordsRoot.add(currentViewNode, compare);
+	private boolean buildVDPHeirachy(VDPFileObject vdpObject) {
+		boolean added = false;
+		switch (currentType) {
+			case VDPRecord.VDP_GENERATION:
+				ContextNode generationContext = new ContextNode("Generation Details"); 
+				FieldNodeBase genroot = recordsRoot.add(generationContext, compare);
+				vdpObject.addRecordNodes(genroot, compare);
+				added = true;
+				break;
+			case VDPRecord.VDP_FORMAT_VIEWS:
+				ContextNode fvs = new ContextNode("Format Views");
+				recordsRoot.add(fvs, compare);
+				vdpObject.addRecordNodes(fvs, compare);
+				added = true;
+				break;
+			case VDPRecord.VDP_CONTROL:
+				ContextNode controlContext = new ContextNode("Control Records"); 
+				FieldNodeBase ctrlroot = recordsRoot.add(controlContext, compare);
+				vdpObject.addRecordNodes(ctrlroot, compare);
+				break;
+			case VDPRecord.VDP_PHYSICAL_FILE:
+				//Need to come back and juggle the LFs view
+				if(pfContext == null) {
+					pfContext = new ContextNode("Physical Files"); 
+				}
+				FieldNodeBase pfroot = recordsRoot.add(pfContext, compare);
+				vdpObject.addRecordNodes(pfroot, compare);
+				break;
+			case VDPRecord.VDP_LOGICAL_RECORD:
+				if(lrContext == null) {
+					lrContext = new ContextNode("Logical Records"); 
+					lrsroot = recordsRoot.add(lrContext, compare);
+				}
+				VDPLogicalRecord lr = (VDPLogicalRecord)vdpObject;
+				vdpObject.addRecordNodes(lrsroot, compare);
+				lrNodes.putIfAbsent(lr.getRecordId(), lrsroot.getChildren().getLast());
+				FieldNodeBase lrRecNode = lrsroot.getChildren().getLast();
+				ContextNode fieldsContext = new ContextNode("Fields");
+				fieldsContext.setContexString("LR Fields");			
+				lrRecNode.add(fieldsContext, compare);
+				ContextNode indexesContext = new ContextNode("Indexes");
+				indexesContext.setContexString("Index Fields");			
+				lrRecNode.add(indexesContext, compare);
+				break;
+            case VDPRecord.VDP_LRFIELD: {
+					VDPLRField lrf = (VDPLRField)vdpObject;
+					if(currentLRID != lrf.getLrId()) {
+						currentLR_Record = (RecordNode) lrNodes.get(lrf.getLrId());
+					}
+					ContextNode lrfieldsContext = (ContextNode) currentLR_Record.getChildrenByName("Fields");
+					vdpObject.addRecordNodes(lrfieldsContext, compare);
+				}
+				break;
+			case VDPRecord.VDP_INDEX:
+				VDPLRIndex lri = (VDPLRIndex)vdpObject;
+				if(currentLRID != lri.getLrId()) {
+					currentLR_Record = (RecordNode) lrNodes.get(lri.getLrId());
+				}
+				ContextNode lrIndexContext = (ContextNode) currentLR_Record.getChildrenByName("Indexes");
+				vdpObject.addRecordNodes(lrIndexContext, compare);
+				break;
+			case VDPRecord.VDP_LOOKUP:
+				if(lkContext == null) {
+					lkContext = new ContextNode("Lookups"); 
+				}
+				FieldNodeBase lkroot = recordsRoot.add(lkContext, compare);
+				vdpObject.addRecordNodes(lkroot, compare);
+				break;
+			case VDPRecord.VDP_VIEW:{
+				if(vwContext == null) {
+					vwContext = new ContextNode("Views"); 
+				}
+				FieldNodeBase vwroot = recordsRoot.add(vwContext, compare);
+				vdpObject.addRecordNodes(vwroot, compare);
+				FieldNodeBase viewNode = vwroot.getChildren().getLast();
+
+				VDPViewDefinition vw = (VDPViewDefinition)vdpObject;
+				viewNodes.putIfAbsent(vw.getRecordId(), viewNode);
+				
+				ContextNode extractContext = new ContextNode("Extract Phase");
+				viewNode.add(extractContext, compare);
+				ContextNode formatContext = new ContextNode("Format Phase");
+				viewNode.add(formatContext, compare);
+				ContextNode columnsContext = new ContextNode("Columns");
+				columnsContext.setContexString("View Columns");			
+				viewNode.add(columnsContext, compare);
+				ContextNode sourcesContext = new ContextNode("Sources");
+				sourcesContext.setContexString("View Sources");			
+				viewNode.add(sourcesContext, compare);
+				ContextNode outputContext = new ContextNode("Output");
+				viewNode.add(outputContext, compare);
+				}
+				break;
+			case VDPRecord.VDP_COLUMN:{
+					VDPViewColumn vc = (VDPViewColumn)vdpObject;
+					if(currentViewID != vc.getViewId()) {
+						currentViewNode = (RecordNode) viewNodes.get(vc.getViewId());
+					}
+					ContextNode columnsContext = (ContextNode) currentViewNode.getChildrenByName("Columns");
+					vdpObject.addRecordNodes(columnsContext, compare);
+					FieldNodeBase cn = columnsContext.getChildren().getLast();
+					FieldNodeBase oldcn = columnNodes.putIfAbsent(vc.getRecordId(), cn);
+					if(oldcn != null) {
+						cn = oldcn;
+					}
+					columnsContext.add(cn, compare);
+					ContextNode columnSourcesContext = new ContextNode("ColumnSources");
+					columnSourcesContext.setContexString("Column Sources");			
+					cn.add(columnSourcesContext, compare);
+					ContextNode sortkeyContext = new ContextNode("SortKey");
+					sortkeyContext.setContexString("Sort Key Properties");			
+					cn.add(sortkeyContext, compare);
+				}
+				break;
+			case VDPRecord.VDP_VIEW_SOURCE: {
+					VDPViewSource vs = (VDPViewSource)vdpObject;
+					if(currentViewID != vs.getViewId()) {
+						currentViewNode = (RecordNode) viewNodes.get(vs.getViewId());
+					}
+					ContextNode sourcesContext = (ContextNode) currentViewNode.getChildrenByName("Sources");
+					vdpObject.addRecordNodes(sourcesContext, compare);
+				}
+			break;
+			case VDPRecord.VDP_COLUMN_SOURCE: {
+					VDPViewColumnSource vcs = (VDPViewColumnSource)vdpObject;
+					FieldNodeBase cn = columnNodes.get(vcs.getColumnId());
+					ContextNode columnSourceContext = (ContextNode) cn.getChildrenByName("ColumnSources");
+					vdpObject.addRecordNodes(columnSourceContext, compare);
+					}
+				break;
+			case VDPRecord.VDP_FORMAT_OUTPUT_FILE:
+					VDPFormatFile vf = (VDPFormatFile)vdpObject;
+					if(currentViewID != vf.getViewId()) {
+						currentViewNode = (RecordNode) viewNodes.get(vf.getViewId());
+					}
+					ContextNode vfo = (ContextNode) currentViewNode.getChildrenByName("Output");
+					vdpObject.addRecordNodes(vfo, compare);
+					break;
+			case VDPRecord.VDP_SORT_KEY: {
+					VDPViewSortKey vsk = (VDPViewSortKey)vdpObject;
+					FieldNodeBase cn = columnNodes.get(vsk.getColumnId());
+					ContextNode skContext = (ContextNode) cn.getChildrenByName("SortKey");
+					vdpObject.addRecordNodes(skContext, compare);
+				}
+				break;
+			default:
+//				currentTypeRoot = RootTypeFactory.getRecordNodeForType(currentType);
+				// vdpObject.addRecordNodes(currentTypeRoot, compare);		
+				// recordsRoot.add(currentTypeRoot, compare);		
+				break;
 		}
-		return currentViewNode;
+		return added;
 	}
+
+	// private ViewFieldNode checkAndGetViewNode(int viewID) {
+	// 	if(currentViewID != viewID) {
+	// 		currentViewID = viewID;
+	// 		currentViewNode = new ViewFieldNode();
+	// 		currentViewNode.setName("View" + viewID);
+	// 		currentViewNode.setTypeNumber(1000);
+	// 		currentViewNode = (ViewFieldNode) recordsRoot.add(currentViewNode, compare);
+	// 	}
+	// 	return currentViewNode;
+	// }
 
 	private VDPFileObject makeAndStoreReportHeader(VDPFileRecordReader recordReader, FileRecord rec) throws Exception {
 		VDPHeader vh =  new VDPHeader();

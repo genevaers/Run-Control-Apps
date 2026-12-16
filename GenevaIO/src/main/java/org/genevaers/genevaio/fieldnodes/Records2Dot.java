@@ -65,7 +65,9 @@ public class Records2Dot {
             FieldNodeBase n = (FieldNodeBase) asti.next();
             String child = dotNode(n, fw);
             //fw.write(r + " -> " + child + "\n");
-            writeBranch(child, n, fw);
+            if (n.getState() == ComparisonState.DIFF) {
+                writeBranch(child, n, fw);
+            }
         }
 
     }
@@ -76,11 +78,11 @@ public class Records2Dot {
             while (asti.hasNext()) {
                 FieldNodeBase node = asti.next();
                 String child = dotNode(node, fw);
-                if (nodeEnabled) {
+                //if (node.getState() == ComparisonState.DIFF) {
                     fw.write(from + " -> " + child);
                     fw.write("\n");
                     writeBranch(child, node, fw);
-                }
+                //}
             }
         }
     }

@@ -1,5 +1,8 @@
 package org.genevaers.genevaio.fieldnodes;
 
+import java.util.Map;
+import java.util.TreeMap;
+
 /*
  * Copyright Contributors to the GenevaERS Project.
 								SPDX-License-Identifier: Apache-2.0 (c) Copyright IBM Corporation
@@ -22,7 +25,10 @@ package org.genevaers.genevaio.fieldnodes;
 
 import org.genevaers.genevaio.vdpfile.record.VDPRecord;
 
+
 public class RootTypeFactory {
+    
+    
     public static RecordNode getRecordNodeForType(short recType) {
         RecordNode typeNode = new RecordNode();
         switch (recType) {
@@ -45,6 +51,7 @@ public class RootTypeFactory {
                 typeNode.setName("Logical_Records");
                 break;
             case VDPRecord.VDP_LRFIELD:
+                //find parent LRNode
                 typeNode.setName("LR_Fields");
                 break;
             case VDPRecord.VDP_INDEX:
