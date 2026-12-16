@@ -966,7 +966,9 @@ public class VDPTextWriter extends TextRecordWriter {
         // Group Agg Function    None
 		//writeFields(vc, fw);
 		ContextNode vccsn = (ContextNode) vc.getChildrenByName("ColumnSources");
-		writeViewColumnSources(vccsn, fw, compareMode);
+		if(vccsn.getState() != ComparisonState.INSTANCE) {
+			writeViewColumnSourcesDiffs(vccsn, fw, compareMode);
+		}
 
 	}
 
@@ -1065,6 +1067,39 @@ public class VDPTextWriter extends TextRecordWriter {
 					writeManualField(DDDINDENT, "Column Source Field", currentViewLR.findFromFieldsByID(lrfid).getName(), fw, compareMode);
         // Column Source Type    Source File Field
         // Column Source Field   BUSN_UNIT 155
+					break;
+			}
+			//writeFields(vcs, fw);
+			
+		}
+	}
+
+	private void writeViewColumnSourcesDiffs(ContextNode vccsn, Writer fw, boolean compareMode2) throws IOException {
+		writeSubheading(DINDENT + "Column Sources", fw);
+		Iterator<FieldNodeBase> vcsi = vccsn.getChildren().iterator();
+		while (vcsi.hasNext()) {
+			FieldNodeBase vcs = vcsi.next();
+			// int lrid = ((NumericFieldNode)vs.getChildrenByName("SourceLRID")).getValue();
+			// writeManualField("Logical Record", Repository.getLogicalRecords().get(lrid).getName(), fw, compareMode);
+			// int lfid = ((NumericFieldNode)vs.getChildrenByName("Input File ID")).getValue();
+			// writeManualField("Logical File", Repository.getLogicalFiles().get(lfid).getName(), fw, compareMode);
+		
+			//switch on source type and vary what is printed
+			String srcType = ((StringFieldNode)vcs.getChildrenByName("SourceType")).getValue();
+			//writeManualField(DDDINDENT, "Column Source Type", srcType, fw, compareMode);
+			switch(srcType) {
+				case "CONSTANT":
+					writeManualField(DDDINDENT, "Column Source Type", "Constant", fw, compareMode);
+					writeFieldNameValuePairWithOveride(vcs.getChildrenByName("SrcValue"), DDDINDENT,"Value", fw, compareMode);
+					break;
+				case "EVENTLR":
+					NumericFieldNode lrfidf = (NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId");
+					int lrfidNew = lrfidf.getValue();
+					int lrfidOld = lrfidf.getDiffValue();
+					
+					String newFiledName = Repository.getFields().get(lrfidNew).getName();
+					String oldFiledName = Repository.getFields().get(lrfidOld).getName();
+					writeManualFieldDiff(DDDINDENT, "Column Source Field", oldFiledName, newFiledName, fw);
 					break;
 			}
 			//writeFields(vcs, fw);
