@@ -786,11 +786,20 @@ public class VDPTextWriter extends TextRecordWriter {
 		}
 		
 		//There is always an extract phase - there may be a format phase too
-		writeExtractPhase(view, fw, compareMode);
-		if(vtype.equalsIgnoreCase("Summary") || vtype.equalsIgnoreCase("Detail")) {
-			writeFormatPhase(view, fw, compareMode);
+		ContextNode ext = (ContextNode) view.getChildrenByName("Extract Phase");
+		if(ext.getState() == ComparisonState.DIFF) {
+			writeExtractPhase(view, fw, compareMode);
 		}
-		writeViewSources(view, fw, compareMode);
+		ContextNode fmtp = (ContextNode) view.getChildrenByName("Format Phase");
+		if(fmtp.getState() == ComparisonState.DIFF) {
+			if(vtype.equalsIgnoreCase("Summary") || vtype.equalsIgnoreCase("Detail")) {
+				writeFormatPhase(view, fw, compareMode);
+			}
+		}
+		ContextNode vss = (ContextNode) view.getChildrenByName("Sources");
+		if(vss.getState() == ComparisonState.DIFF) {
+			writeViewSources(view, fw, compareMode);
+		}
 		writeViewColumnDiffs(view, fw, compareMode);
 	}
 
@@ -865,7 +874,7 @@ public class VDPTextWriter extends TextRecordWriter {
 			FieldNodeBase vc = vci.next();
 			if(vc.getState() == ComparisonState.DIFF) {
 				writeSubheading(INDENT + "Column Data", fw);
-				writeViewColumn(vc, fw, compareMode);
+				writeViewColumnDetailDiffs(vc, fw, compareMode);
 			}
 			// writeSubheading(INDENT + "Orig Column Data", fw);
 			// writeFields(vc, fw);
@@ -905,6 +914,47 @@ public class VDPTextWriter extends TextRecordWriter {
 		writeFieldNameValuePairWithOveride(vc.getChildrenByName("Signed"), DDINDENT,"Signed Flag", fw, compareMode);
 		String rm = sillyFormatCodeMap.get(vc.getChildrenByName("ReportMask"));
 		writeManualField(DDINDENT, "Numeric Mask", rm != null ? rm : "", fw, compareMode);
+		String extractArea = ((StringFieldNode)vc.getChildrenByName("ExtractArea")).getValue();
+		if(extractArea.equalsIgnoreCase("Sortkey")) {
+			ContextNode sk = (ContextNode) vc.getChildrenByName("SortKey");
+			writeSortKey(sk, fw, compareMode);
+		}
+        // Format Phase Calc  -- comes from the specific record and only valid for format views
+		//The items below are dependent upon the subtotal type
+        // Record Agg Function   None
+        // Group Agg Function    None
+		//writeFields(vc, fw);
+		ContextNode vccsn = (ContextNode) vc.getChildrenByName("ColumnSources");
+		writeViewColumnSources(vccsn, fw, compareMode);
+
+	}
+	private void writeViewColumnDetailDiffs(FieldNodeBase vc, Writer fw, boolean compareMode) throws IOException {
+		writeManualField(DDINDENT, "Name", ((StringFieldNode)vc.getChildrenByName("Name")).getValue(), fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("OrdinalPosition"), DDINDENT,"Ordinal Position", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderLine1"), DDINDENT,"Heading 1", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderLine2"), DDINDENT,"Heading 2", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderLine3"), DDINDENT,"Heading 3", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("StartPosition"), DDINDENT,"Start Position", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("DataType"), DDINDENT,"Data Type", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("DateCode"), DDINDENT,"Date/Time Format", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("FieldLength"), DDINDENT,"Length", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("JustifyId"), DDINDENT,"Data Alignment", fw, compareMode);
+		
+		StringFieldNode hidden = ((StringFieldNode)vc.getChildrenByName("Hidden"));
+		if(hidden.getState() == ComparisonState.DIFF) {
+			writeManualFieldDiff(DDINDENT, "Visible", hidden.getValue().equals("1") ? "False" : "True", hidden.getDiffValue().equals("1") ? "False" : "True", fw);
+		}
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("SpacesBeforeColumn"), DDINDENT,"Spaces before column", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderJustifyId"), DDINDENT,"Header Alignment", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("DecimalCount"), DDINDENT,"Decimal Places", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("Rounding"), DDINDENT,"Scaling Factor", fw, compareMode);
+		writeFieldNameValuePairWithOveride(vc.getChildrenByName("Signed"), DDINDENT,"Signed Flag", fw, compareMode);
+		StringFieldNode rm = (StringFieldNode) vc.getChildrenByName("ReportMask");
+		if(rm.getState() == ComparisonState.DIFF) {
+			String rmv = sillyFormatCodeMap.get(rm.getValue());
+			String rmdv = sillyFormatCodeMap.get(rm.getDiffValue());		
+			writeManualFieldDiff(DDINDENT, "Numeric Mask", rmv, rmdv, fw);
+		}
 		String extractArea = ((StringFieldNode)vc.getChildrenByName("ExtractArea")).getValue();
 		if(extractArea.equalsIgnoreCase("Sortkey")) {
 			ContextNode sk = (ContextNode) vc.getChildrenByName("SortKey");
