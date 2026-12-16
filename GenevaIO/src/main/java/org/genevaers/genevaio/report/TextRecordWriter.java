@@ -101,12 +101,14 @@ public abstract class TextRecordWriter {
 					numDiffs++;
 					switch(f.getFieldNodeType()) {
 						case NUMBERFIELD:
-							fw.write(String.format("%s%-20s %s\n", indent, override,((NumericFieldNode) f).getValueString()));
+							NumericFieldNode nf = (NumericFieldNode) f;
+							fw.write(String.format("%sVDPOLD: %-20s %d\n", indent, override, nf.getDiffValue()));
+							fw.write(String.format("%sVDPNEW: %-20s %d\n", indent, override, nf.getValue()));
 							//fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((NumericFieldNode) f).getValueString()));
 						break;
 						case STRINGFIELD:
-							fw.write(String.format("%sVDPOLD: %-20s %s\n", indent, override,((StringFieldNode) f).getValue( )));
-							fw.write(String.format("%sVDPNEW: %-20s %s\n", indent, override,((StringFieldNode) f).getDiffValue()));
+							fw.write(String.format("%sVDPOLD: %-20s %s\n", indent, override,((StringFieldNode) f).getDiffValue( )));
+							fw.write(String.format("%sVDPNEW: %-20s %s\n", indent, override,((StringFieldNode) f).getValue()));
 							break;
 						default:
 							break;
