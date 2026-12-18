@@ -35,6 +35,7 @@ import org.genevaers.genevaio.fieldnodes.FieldNodeBase;
 import org.genevaers.genevaio.fieldnodes.MetadataNode;
 import org.genevaers.genevaio.fieldnodes.RecordNode;
 import org.genevaers.genevaio.fieldnodes.RootTypeFactory;
+import org.genevaers.genevaio.fieldnodes.StringFieldNode;
 import org.genevaers.genevaio.fieldnodes.ViewFieldNode;
 import org.genevaers.genevaio.recordreader.FileRecord;
 import org.genevaers.genevaio.recordreader.RecordFileReader;
@@ -424,6 +425,25 @@ public class VDPFileReader{
 					vdpObject.addRecordNodes(skContext, compare);
 				}
 				break;
+			case VDPRecord.VDP_COLUMN_CALCULATION: {
+				VDPColumnCalculationLogic ccr = (VDPColumnCalculationLogic) vdpObject;
+				FieldNodeBase cn = columnNodes.get(ccr.getColumnId());
+				StringFieldNode calc = new StringFieldNode("Calculation", ccr.getLogic());
+				cn.add(calc, compare);
+			    }
+				break;
+
+			case VDPRecord.VDP_COLUMN_LOGIC: {
+				VDPColumnLogic clr = (VDPColumnLogic) vdpObject;
+				StringFieldNode logic = new StringFieldNode("LogicText", clr.getLogic());
+				int colid = Repository.getViews().get(clr.getViewId()).getColumnNumber(clr.getColumnId()).getComponentId();
+				FieldNodeBase cn = columnNodes.get(colid);
+				if(cn != null) {
+					cn.add(logic, compare);
+				}
+				}
+				break;
+
 			default:
 //				currentTypeRoot = RootTypeFactory.getRecordNodeForType(currentType);
 				// vdpObject.addRecordNodes(currentTypeRoot, compare);		

@@ -144,7 +144,13 @@ public class FieldNodeBase {
     }
 
     public boolean compareTo(FieldNodeBase rn) {
-        state = ComparisonState.INSTANCE;
-        return true;
+        boolean retval = true;
+        if(rn.getState() == ComparisonState.DIFF) {
+            state = ComparisonState.DIFF;
+            retval = false;
+        } else {
+            state = ComparisonState.INSTANCE;
+        }
+        return retval;
     }
 }

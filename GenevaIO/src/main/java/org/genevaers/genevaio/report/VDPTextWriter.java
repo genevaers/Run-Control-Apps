@@ -56,10 +56,10 @@ import com.google.common.flogger.FluentLogger;
 import tools.jackson.databind.node.StringNode;
 
 public class VDPTextWriter extends TextRecordWriter {
-	private static final String INDENT = "  ";
-	private static final String DINDENT = "    ";
-	private static final String DDINDENT = "      ";
-	private static final String DDDINDENT = "        ";
+	static final String INDENT = "  ";
+	static final String DINDENT = "    ";
+	static final String DDINDENT = "      ";
+	static final String DDDINDENT = "        ";
 
 	private static final FluentLogger logger = FluentLogger.forEnclosingClass();
 	
@@ -69,9 +69,9 @@ public class VDPTextWriter extends TextRecordWriter {
 	private Set<Integer> ignoredLrs = new HashSet<>();
 
 	private boolean cppCompare;
-	private boolean compareMode;
+	boolean compareMode;
 
-	private Map<String, String> sillyFormatCodeMap = new HashMap<>();
+	Map<String, String> sillyFormatCodeMap = new HashMap<>();
 	private LogicalRecord currentViewLR;
 	private LogicalFile currentViewLF;
 
@@ -190,7 +190,6 @@ public class VDPTextWriter extends TextRecordWriter {
 
 	@Override
 	public void writeDetails( MetadataNode recordsRoot, Writer fw, String generated) throws IOException {
-	//	checkIfOldIsCpp(recordsRoot);
 		addCppIgnores();
 		setIgnores();
 		compareMode = recordsRoot.getName().equals("Compare");
@@ -301,7 +300,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		Iterator<LogicalFile> lfi = Repository.getLogicalFiles().getIterator();
 		while (lfi.hasNext()) {
 			LogicalFile lf = lfi.next();
-			//addStateValueIfCompareMode(fw, lrd.state);
 			fw.write(String.format("%7s %-48s %-7d\n",lf.getID(), lf.getName(), lf.getNumberOfPFs()));
 		}
 	}
@@ -589,38 +587,20 @@ public class VDPTextWriter extends TextRecordWriter {
         while (fi.hasNext()) {
             FieldNodeBase n = (FieldNodeBase) fi.next();
             writeComponents(n, fw);
-            //writeFields(child, n, fw);
         }
 	}
 
-	// private void writeComponents(FieldNodeBase c, Writer fw) throws IOException {
-	// 		if(c.getFieldNodeType() == FieldNodeType.VIEW) {
-	// 			writeView(c, fw);
-	// 		} else {
-	// 			writeComponent(c, fw);
-	// 	}
-	// }
 
 	private void writeComponents(FieldNodeBase c, Writer fw) throws IOException {
 		Iterator<FieldNodeBase> fi = c.getChildren().iterator();
-//		writeFieldNameValuePair(c, fw, compareMode);
 		fw.write(String.format("\n~%s\n", ((ContextNode) c).getContexString()));
 		while (fi.hasNext()) {
 			FieldNodeBase n = (FieldNodeBase) fi.next();
-			// preCheckAndChangeRowState(n);
-			// writeFieldNameValuePair(n, fw, compareMode);
-			//writeRecord(n, fw);
 			writeComponent(n, fw);
 		}
 	}
 
 	private void writeComponent(FieldNodeBase c, Writer fw) throws IOException {
-		// int recordType = ((NumericFieldNode)c.getChildren().get(0).getChildrenByName("Record Type")).getValue();
-		// int recordId = ((NumericFieldNode)c.getChildren().get(0).getChildrenByName("RecordId")).getValue();
-		// fw.write(String.format("\n~%s (%d)\n",c.getName(), recordType));
-		// if(recordType == 300 && ignoredLrs.contains(recordId)) {
-		// 	propagate(c, ComparisonState.IGNORED);
-		// }
 		writeComponentEntries(c, fw);
 	}
 	
@@ -632,7 +612,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		if(nameNode != null) {
 		 	int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
 			name = ((StringFieldNode)nameNode).getValue();
-			//fw.write("    "+ ((StringFieldNode)nameNode).getValue()+ ":\n");
 		}
 		int recordType = ((NumericFieldNode)c.getChildrenByName("Record Type")).getValue();
 		int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
@@ -653,11 +632,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		while (fi.hasNext()) {
 			FieldNodeBase n = (FieldNodeBase) fi.next();
 			preCheckAndChangeRowState(n);
-			//writeRecord(n, fw);
-//			FieldNodeBase nameNode = n.getChildrenByName("Name");
-			// if(nameNode != null) {
-			// 	fw.write("    "+ ((StringFieldNode)nameNode).getValue()+ ":\n");
-			// }
 		}
 	}
 
@@ -668,7 +642,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		if(nameNode != null) {
 		 	int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
 			name = ((StringFieldNode)nameNode).getValue();
-			//fw.write("    "+ ((StringFieldNode)nameNode).getValue()+ ":\n");
 		}
 		int recordType = ((NumericFieldNode)c.getChildrenByName("Record Type")).getValue();
 		int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
@@ -680,21 +653,12 @@ public class VDPTextWriter extends TextRecordWriter {
 		} else if(recordType == VDPRecord.VDP_VIEW) {
 			if(recordId < 900000) {
 		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
-				writeViewPropertyDiffs(c, fw);
+				ViewDiffTextWriter.writeViewPropertyDiffs(this, c, fw);
 			}
 
 		} else {
 		    fw.write(String.format("\n%s (%d)\n", name, recordId));
 		}
-// 		while (fi.hasNext()) {
-// 			FieldNodeBase n = (FieldNodeBase) fi.next();
-// 			preCheckAndChangeRowState(n);
-// 			//writeRecord(n, fw);
-// //			FieldNodeBase nameNode = n.getChildrenByName("Name");
-// 			// if(nameNode != null) {
-// 			// 	fw.write("    "+ ((StringFieldNode)nameNode).getValue()+ ":\n");
-// 			// }
-// 		}
 	}
 
 	
@@ -707,142 +671,22 @@ public class VDPTextWriter extends TextRecordWriter {
 	}
 
 	private void writeView(FieldNodeBase view, Writer fw) throws IOException {
-		//fw.write("\n~View "+ view.getName().substring(4) + "\n");		
-		//Iterator<FieldNodeBase> fi = view.getChildren().iterator();
-		//while (fi.hasNext()) {
-			//FieldNodeBase fn = fi.next();
 		boolean writeView = true;
 		if(compareMode) {
 			if(view.getState() == ComparisonState.DIFF) {
-				writeViewPropertyDiffs(view, fw);
+				ViewDiffTextWriter.writeViewPropertyDiffs(this, view, fw);
 			}
 		} else {
 			writeViewProperties(view, fw);
-			//writeSubheading("\norig view fields", fw);
-			//writeFields(view, fw);
-			// FieldNodeBase fieldsContext = view.getChildrenByName("Columns");
-			// writeContext(fieldsContext, fw);
-			// FieldNodeBase sourcesContext = view.getChildrenByName("Sources");
-			// writeContext(sourcesContext, fw);
 		}
-			// FieldNodeBase n = (FieldNodeBase) fi.next();
-			// fw.write(String.format("\n    ~*%s (%s)\n",n.getName().replace('_', ' '), ((NumericFieldNode)n.getChildren().get(0).getChildrenByName("Record Type")).getValue()));
-			//writeComponentEntries(n, fw);
-		//}
-	}
-
-	private void writeViewPropertyDiffs(FieldNodeBase view, Writer fw) throws IOException {
-		writeFieldNameValuePairWithOveride(view.getChildrenByName("View ID"), INDENT,"View ID", fw, compareMode);
-		writeFieldNameValuePairWithOveride(view.getChildrenByName("Name"), INDENT,"Name", fw, compareMode);
-	//					fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((StringFieldNode) f).getValue( )));
-		String vtype = ((StringFieldNode)view.getChildrenByName("ViewType")).getValue();
-		//writeManualField(INDENT, "View Phase", vtype, fw, compareMode);
-		writeFieldNameValuePairWithOveride(view.getChildrenByName("ViewType"), INDENT,"View Phase", fw, compareMode);
-	// 	FieldNodeBase vwType = view.getChildrenByName("ViewType");
-	// if (((StringFieldNode)vwType).getValue().equalsIgnoreCase(null))
-	// {
-	// 	addField(CFG_VIEW_OUT_FRMT, "Source-Record");
-	// }
-	// else if (pView->hasFormatPhase())
-	// {
-	// 	if (pView->GetOutputMedia() == ViewOutputMediaFile)
-	// 	{
-	// 		addField(CFG_VIEW_OUT_FRMT, "Fixed-Width");
-	// 	}
-	// 	else if (pView->GetOutputMedia() == ViewOutputMediaCSV)
-	// 	{
-	// 		addField(CFG_VIEW_OUT_FRMT, "Delimited");
-	// 	}
-	// 	else
-	// 	{ 
-	// 		addField(CFG_VIEW_OUT_FRMT, "Report");
-	// 	}
-	// }
-	// else
-	// {
-	// 	addField(CFG_VIEW_OUT_FRMT, "Fixed-Width");
-	// }
-
-	// if (pView->GetViewType() == ViewTypeSummary)
-	// {
-	// 	addField(CFG_VIEW_AGGR_LEVEL, "Summary");
-	// }
-	// else
-	// {
-	// 	addField(CFG_VIEW_AGGR_LEVEL, "Detail");
-	// }
-		writeFieldNameValuePairWithOveride(view.getChildrenByName("OutputPageSizeMax"), INDENT,"Lines Per Page", fw, compareMode);
-		writeFieldNameValuePairWithOveride(view.getChildrenByName("OutputLineSizeMax"), INDENT,"Report Width", fw, compareMode);
-		//Need some juggling here in case there is a diff
-		NumericFieldNode crnum = (NumericFieldNode)view.getChildrenByName("ControlRecordId");
-		String crName = Repository.getControlRecords().get(crnum.getValue()).getName();
-		if(compareMode) {
-			if(crnum.getState() == ComparisonState.DIFF){
-				String crNameDiff = Repository.getControlRecords().get(crnum.getDiffValue()).getName();
-				writeManualFieldDiff(INDENT, "Control Record", crName, crNameDiff, fw);
-			}
-		} else {
-			writeManualField(INDENT, "Control Record", crName, fw, compareMode);
-		}
-		
-		//There is always an extract phase - there may be a format phase too
-		ContextNode ext = (ContextNode) view.getChildrenByName("Extract Phase");
-		if(ext.getState() == ComparisonState.DIFF) {
-			writeExtractPhase(view, fw, compareMode);
-		}
-		ContextNode fmtp = (ContextNode) view.getChildrenByName("Format Phase");
-		if(fmtp.getState() == ComparisonState.DIFF) {
-			if(vtype.equalsIgnoreCase("Summary") || vtype.equalsIgnoreCase("Detail")) {
-				writeFormatPhase(view, fw, compareMode);
-			}
-		}
-		ContextNode vss = (ContextNode) view.getChildrenByName("Sources");
-		if(vss.getState() == ComparisonState.DIFF) {
-			writeViewSources(view, fw, compareMode);
-		}
-		writeViewColumnDiffs(view, fw, compareMode);
 	}
 
 	private void writeViewProperties(FieldNodeBase view, Writer fw) throws IOException {
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("View ID"), INDENT,"View ID", fw, compareMode);
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("Name"), INDENT,"Name", fw, compareMode);
-	//					fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((StringFieldNode) f).getValue( )));
 		String vtype = ((StringFieldNode)view.getChildrenByName("ViewType")).getValue();
-		//writeManualField(INDENT, "View Phase", vtype, fw, compareMode);
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("ViewType"), INDENT,"View Phase", fw, compareMode);
-	// 	FieldNodeBase vwType = view.getChildrenByName("ViewType");
-	// if (((StringFieldNode)vwType).getValue().equalsIgnoreCase(null))
-	// {
-	// 	addField(CFG_VIEW_OUT_FRMT, "Source-Record");
-	// }
-	// else if (pView->hasFormatPhase())
-	// {
-	// 	if (pView->GetOutputMedia() == ViewOutputMediaFile)
-	// 	{
-	// 		addField(CFG_VIEW_OUT_FRMT, "Fixed-Width");
-	// 	}
-	// 	else if (pView->GetOutputMedia() == ViewOutputMediaCSV)
-	// 	{
-	// 		addField(CFG_VIEW_OUT_FRMT, "Delimited");
-	// 	}
-	// 	else
-	// 	{ 
-	// 		addField(CFG_VIEW_OUT_FRMT, "Report");
-	// 	}
-	// }
-	// else
-	// {
-	// 	addField(CFG_VIEW_OUT_FRMT, "Fixed-Width");
-	// }
 
-	// if (pView->GetViewType() == ViewTypeSummary)
-	// {
-	// 	addField(CFG_VIEW_AGGR_LEVEL, "Summary");
-	// }
-	// else
-	// {
-	// 	addField(CFG_VIEW_AGGR_LEVEL, "Detail");
-	// }
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("OutputPageSizeMax"), INDENT,"Lines Per Page", fw, compareMode);
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("OutputLineSizeMax"), INDENT,"Report Width", fw, compareMode);
 		//Need some juggling here in case there is a diff
@@ -866,21 +710,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		writeViewColumns(view, fw, compareMode);
 	}
 
-	private void writeViewColumnDiffs(FieldNodeBase view, Writer fw, boolean compareMode) throws IOException {
-		writeSubheading("Column Properties", fw);
-		ContextNode vcs = (ContextNode) view.getChildrenByName("Columns");
-		Iterator<FieldNodeBase> vci = vcs.getChildren().iterator();
-		while (vci.hasNext()) {
-			FieldNodeBase vc = vci.next();
-			if(vc.getState() == ComparisonState.DIFF) {
-				writeSubheading(INDENT + "Column Data", fw);
-				writeViewColumnDetailDiffs(vc, fw, compareMode);
-			}
-			// writeSubheading(INDENT + "Orig Column Data", fw);
-			// writeFields(vc, fw);
-		}
-	}
-
 	private void writeViewColumns(FieldNodeBase view, Writer fw, boolean compareMode) throws IOException {
 		writeSubheading("Column Properties", fw);
 		ContextNode vcs = (ContextNode) view.getChildrenByName("Columns");
@@ -889,8 +718,6 @@ public class VDPTextWriter extends TextRecordWriter {
 			FieldNodeBase vc = vci.next();
 			writeSubheading(INDENT + "Column Data", fw);
 			writeViewColumn(vc, fw, compareMode);
-			// writeSubheading(INDENT + "Orig Column Data", fw);
-			// writeFields(vc, fw);
 		}
 	}
 
@@ -914,69 +741,22 @@ public class VDPTextWriter extends TextRecordWriter {
 		writeFieldNameValuePairWithOveride(vc.getChildrenByName("Signed"), DDINDENT,"Signed Flag", fw, compareMode);
 		String rm = sillyFormatCodeMap.get(vc.getChildrenByName("ReportMask"));
 		writeManualField(DDINDENT, "Numeric Mask", rm != null ? rm : "", fw, compareMode);
+		StringFieldNode calc = (StringFieldNode) vc.getChildrenByName("Calculation");
+		if(calc != null) {
+			writeFieldNameValuePairWithOveride(calc, VDPTextWriter.DDINDENT,"Calculation", fw, compareMode);
+		}
 		String extractArea = ((StringFieldNode)vc.getChildrenByName("ExtractArea")).getValue();
 		if(extractArea.equalsIgnoreCase("Sortkey")) {
 			ContextNode sk = (ContextNode) vc.getChildrenByName("SortKey");
 			writeSortKey(sk, fw, compareMode);
 		}
-        // Format Phase Calc  -- comes from the specific record and only valid for format views
-		//The items below are dependent upon the subtotal type
-        // Record Agg Function   None
-        // Group Agg Function    None
-		//writeFields(vc, fw);
 		ContextNode vccsn = (ContextNode) vc.getChildrenByName("ColumnSources");
 		writeViewColumnSources(vccsn, fw, compareMode);
 
 	}
-	private void writeViewColumnDetailDiffs(FieldNodeBase vc, Writer fw, boolean compareMode) throws IOException {
-		writeManualField(DDINDENT, "Name", ((StringFieldNode)vc.getChildrenByName("Name")).getValue(), fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("OrdinalPosition"), DDINDENT,"Ordinal Position", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderLine1"), DDINDENT,"Heading 1", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderLine2"), DDINDENT,"Heading 2", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderLine3"), DDINDENT,"Heading 3", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("StartPosition"), DDINDENT,"Start Position", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("DataType"), DDINDENT,"Data Type", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("DateCode"), DDINDENT,"Date/Time Format", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("FieldLength"), DDINDENT,"Length", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("JustifyId"), DDINDENT,"Data Alignment", fw, compareMode);
-		
-		StringFieldNode hidden = ((StringFieldNode)vc.getChildrenByName("Hidden"));
-		if(hidden.getState() == ComparisonState.DIFF) {
-			writeManualFieldDiff(DDINDENT, "Visible", hidden.getValue().equals("1") ? "False" : "True", hidden.getDiffValue().equals("1") ? "False" : "True", fw);
-		}
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("SpacesBeforeColumn"), DDINDENT,"Spaces before column", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("HeaderJustifyId"), DDINDENT,"Header Alignment", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("DecimalCount"), DDINDENT,"Decimal Places", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("Rounding"), DDINDENT,"Scaling Factor", fw, compareMode);
-		writeFieldNameValuePairWithOveride(vc.getChildrenByName("Signed"), DDINDENT,"Signed Flag", fw, compareMode);
-		StringFieldNode rm = (StringFieldNode) vc.getChildrenByName("ReportMask");
-		if(rm.getState() == ComparisonState.DIFF) {
-			String rmv = sillyFormatCodeMap.get(rm.getValue());
-			String rmdv = sillyFormatCodeMap.get(rm.getDiffValue());		
-			writeManualFieldDiff(DDINDENT, "Numeric Mask", rmv, rmdv, fw);
-		}
-		String extractArea = ((StringFieldNode)vc.getChildrenByName("ExtractArea")).getValue();
-		if(extractArea.equalsIgnoreCase("Sortkey")) {
-			ContextNode sk = (ContextNode) vc.getChildrenByName("SortKey");
-			writeSortKey(sk, fw, compareMode);
-		}
-        // Format Phase Calc  -- comes from the specific record and only valid for format views
-		//The items below are dependent upon the subtotal type
-        // Record Agg Function   None
-        // Group Agg Function    None
-		//writeFields(vc, fw);
-		ContextNode vccsn = (ContextNode) vc.getChildrenByName("ColumnSources");
-		if(vccsn.getState() != ComparisonState.INSTANCE) {
-			writeViewColumnSourcesDiffs(vccsn, fw, compareMode);
-		}
-
-	}
-
-	private void writeSortKey(FieldNodeBase sk, Writer fw, boolean compareNode) throws IOException {
+	void writeSortKey(FieldNodeBase sk, Writer fw, boolean compareNode) throws IOException {
 		writeSubheading(DINDENT + "Sort Key Properties", fw);
 		FieldNodeBase skRecord = sk.getChildren().get(0);
-        // Sort Key ID           36215
-        // Sort Key Number       1
 		writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("Sequence Number"), DDDINDENT,"Sort Key Number", fw, compareMode);
 		writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("Sortorder"), DDDINDENT,"Sort Sequence", fw, compareMode);
 		writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("SortKeyDataType"), DDDINDENT,"Data Type", fw, compareMode);
@@ -989,57 +769,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("SortBreakFooterOption"), DDDINDENT,"Footer Label", fw, compareMode);
 		writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("SortBreakHeaderOption"), DDDINDENT,"Header Option", fw, compareMode);
 		writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("SortBreakFooterOption"), DDDINDENT,"Footer Option", fw, compareMode);
-		// writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("Sortorder"), DDINDENT,"Title View Source", fw, compareMode);
-		// writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("Sortorder"), DDINDENT,"Title Field", fw, compareMode);
-		// writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("Sortorder"), DDINDENT,"Effective Date Type", fw, compareMode);
-		// writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("Sortorder"), DDINDENT,"Effective Date Value", fw, compareMode);
-		// writeFieldNameValuePairWithOveride(skRecord.getChildrenByName("Sortorder"), DDINDENT,"Title Length", fw, compareMode);
-        // Sort Sequence         Ascending
-        // Data Type             Alphanumeric
-        // Date/Time Format      NONE
-        // Length                8
-        // Decimal Places        0
-        // Signed                0
-        // Display Mode          Categorize
-        // Label                 
-        // Footer Label          Same Page
-        // Header Option         Suppress Print
-        // Footer Option         Same Page
-        // Title View Source      
-        // Title Field            
-        // Effective Date Type    
-        // Effective Date Value   
-        // Title Length           
-                    //     if(pColMapping->GetDescJoinID()> 0)
-                    //     {
-                    //         VDPJoinStepVector* pJoinStep = pFile->GetJoinStepVector(pColMapping->GetDescJoinID());
-                    //         if (pJoinStep != NULL)
-                    //         {
-                    //             VDPJoinSourceVector joinSrc = pJoinStep->at(0);
-                    //             addField(CFG_VIEW_SORT_TITLE_SRC, joinSrc.at(0).GetJoinName());
-                    //             addField(CFG_VIEW_SORT_TITLE_FIELD, pFile->GetLRField(pColMapping->GetDescXLRFieldID())->GetFieldName());
-                    //             addField(CFG_VIEW_SORT_TITLE_EFFTYPE, " ");
-                    //             addField(CFG_VIEW_SORT_TITLE_EFF_DT, " ");
-                    //             addField(CFG_VIEW_SORT_TITLE_LEN, pViewColSK->GetDescFormatInfo().GetFieldLength());
-                    //         }
-                    //         else
-                    //         {
-                    //             addField(CFG_VIEW_SORT_TITLE_SRC, "Missing");
-                    //             addField(CFG_VIEW_SORT_TITLE_FIELD, " ");
-                    //             addField(CFG_VIEW_SORT_TITLE_EFFTYPE, " ");
-                    //             addField(CFG_VIEW_SORT_TITLE_EFF_DT, " ");
-                    //             addField(CFG_VIEW_SORT_TITLE_LEN, " ");
-                    //         }
-                    //     }
-                    //     else
-                    //     {
-                    //         addField(CFG_VIEW_SORT_TITLE_SRC, " ");
-                    //         addField(CFG_VIEW_SORT_TITLE_FIELD, " ");
-                    //         addField(CFG_VIEW_SORT_TITLE_EFFTYPE, " ");
-                    //         addField(CFG_VIEW_SORT_TITLE_EFF_DT, " ");
-                    //         addField(CFG_VIEW_SORT_TITLE_LEN, " ");
-                    //     }
-                    // }
 	}
 
 	private void writeViewColumnSources(ContextNode vccsn, Writer fw, boolean compareMode2) throws IOException {
@@ -1047,14 +776,9 @@ public class VDPTextWriter extends TextRecordWriter {
 		Iterator<FieldNodeBase> vcsi = vccsn.getChildren().iterator();
 		while (vcsi.hasNext()) {
 			FieldNodeBase vcs = vcsi.next();
-			// int lrid = ((NumericFieldNode)vs.getChildrenByName("SourceLRID")).getValue();
-			// writeManualField("Logical Record", Repository.getLogicalRecords().get(lrid).getName(), fw, compareMode);
-			// int lfid = ((NumericFieldNode)vs.getChildrenByName("Input File ID")).getValue();
-			// writeManualField("Logical File", Repository.getLogicalFiles().get(lfid).getName(), fw, compareMode);
 		
 			//switch on source type and vary what is printed
 			String srcType = ((StringFieldNode)vcs.getChildrenByName("SourceType")).getValue();
-			//writeManualField(DDDINDENT, "Column Source Type", srcType, fw, compareMode);
 			switch(srcType) {
 				case "CONSTANT":
 					writeManualField(DDDINDENT, "Column Source Type", "Constant", fw, compareMode);
@@ -1065,49 +789,13 @@ public class VDPTextWriter extends TextRecordWriter {
 					
 					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getValue();
 					writeManualField(DDDINDENT, "Column Source Field", currentViewLR.findFromFieldsByID(lrfid).getName(), fw, compareMode);
-        // Column Source Type    Source File Field
-        // Column Source Field   BUSN_UNIT 155
 					break;
 			}
-			//writeFields(vcs, fw);
 			
 		}
 	}
 
-	private void writeViewColumnSourcesDiffs(ContextNode vccsn, Writer fw, boolean compareMode2) throws IOException {
-		writeSubheading(DINDENT + "Column Sources", fw);
-		Iterator<FieldNodeBase> vcsi = vccsn.getChildren().iterator();
-		while (vcsi.hasNext()) {
-			FieldNodeBase vcs = vcsi.next();
-			// int lrid = ((NumericFieldNode)vs.getChildrenByName("SourceLRID")).getValue();
-			// writeManualField("Logical Record", Repository.getLogicalRecords().get(lrid).getName(), fw, compareMode);
-			// int lfid = ((NumericFieldNode)vs.getChildrenByName("Input File ID")).getValue();
-			// writeManualField("Logical File", Repository.getLogicalFiles().get(lfid).getName(), fw, compareMode);
-		
-			//switch on source type and vary what is printed
-			String srcType = ((StringFieldNode)vcs.getChildrenByName("SourceType")).getValue();
-			//writeManualField(DDDINDENT, "Column Source Type", srcType, fw, compareMode);
-			switch(srcType) {
-				case "CONSTANT":
-					writeManualField(DDDINDENT, "Column Source Type", "Constant", fw, compareMode);
-					writeFieldNameValuePairWithOveride(vcs.getChildrenByName("SrcValue"), DDDINDENT,"Value", fw, compareMode);
-					break;
-				case "EVENTLR":
-					NumericFieldNode lrfidf = (NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId");
-					int lrfidNew = lrfidf.getValue();
-					int lrfidOld = lrfidf.getDiffValue();
-					
-					String newFiledName = Repository.getFields().get(lrfidNew).getName();
-					String oldFiledName = Repository.getFields().get(lrfidOld).getName();
-					writeManualFieldDiff(DDDINDENT, "Column Source Field", oldFiledName, newFiledName, fw);
-					break;
-			}
-			//writeFields(vcs, fw);
-			
-		}
-	}
-
-	private void writeViewSources(FieldNodeBase view, Writer fw, boolean compareMode) throws IOException {
+	void writeViewSources(FieldNodeBase view, Writer fw, boolean compareMode) throws IOException {
 		writeSubheading("View Sources", fw);
 		ContextNode vss = (ContextNode) view.getChildrenByName("Sources");
 		if(compareMode) {
@@ -1132,13 +820,12 @@ public class VDPTextWriter extends TextRecordWriter {
 				currentViewLF = Repository.getLogicalFiles().get(lfid);
 				writeManualField(DINDENT, "Logical File", currentViewLF.getName(), fw, compareMode);
 			
-				// writeFields(vs, fw);
 				
 			}
 		}
 	}
 
-	private void writeExtractPhase(FieldNodeBase view, Writer fw, boolean compareMode2) throws IOException {
+	void writeExtractPhase(FieldNodeBase view, Writer fw, boolean compareMode2) throws IOException {
 		//For diff tree to work we need to add the context node with the diff state
 		//So this needs to be done at reader stage when building the tree
 		//This means the manual stuff will disappear?
@@ -1161,23 +848,13 @@ public class VDPTextWriter extends TextRecordWriter {
 				writeManualField(DINDENT, "Record Aggregation", agg.equalsIgnoreCase("True") ? "1" : "0", fw, compareMode);
 			}
 
-			// 		Output Logical File       GL_LLA_EXTRACT_POINT_610_F0F43_LF
-			// writeManualField(DINDENT, "Output Logical File", "", fw, compareMode);
 			writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractFileNumber"), DINDENT,"File Number", fw, compareMode);
-			// writeManualField(DINDENT, "User Exit Name", "TBD", fw, compareMode);
-			// writeManualField(DINDENT, "User Exit Parameters", "TBD", fw, compareMode);
 			writeFieldNameValuePairWithOveride(view.getChildrenByName("MaxExtractSummaryRecords"), DINDENT,"Buffer Size", fw, compareMode);
 			writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractMaxRecCount"), DINDENT,"Output Limit", fw, compareMode);
-	//java.util.TreeMap$Entry@75 "ExtractSummarized":null java.util.TreeMap$Entry@74 "ExtractMaxRecCount":null    java.util.TreeMap$Entry@83 "MaxExtractSummaryRecords":null
-	// // User Exit Name            GL_LLA_COLLAPSE_POOL_CANDIDATE_RECORDS
-	// User Exit Parameters      
-	// Record Aggregation        0
-	// Buffer Size               2000
-	// Output Limit              0
 		}
 	}
 
-	private void writeFormatPhase(FieldNodeBase view, Writer fw, boolean compareMode2) throws IOException {
+	void writeFormatPhase(FieldNodeBase view, Writer fw, boolean compareMode2) throws IOException {
 		ContextNode ext = (ContextNode) view.getChildrenByName("Format Phase");
 		writeContext(ext, fw);
 		ContextNode outfc = (ContextNode) view.getChildrenByName("Output");
@@ -1193,15 +870,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("GenerateDelimitedHeader"), DINDENT,"Include a header row", fw, compareMode);
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractMaxRecCount"), DINDENT,"Record Filter", fw, compareMode);
 
-    // Output Logical File       FMTOUT1
-    // Output Physical File      FMTOUT1
-    // User Exit Name            
-    // User Exit Parameters      
-    // Output Limit              0
-    // Field Delimiter           Fixed Width - Position & Length
-    // String Delimiter          No String Delimiter
-    // Include a header row      0
-    // Record Filter             
 	}
 
 	private void writeRecord(FieldNodeBase r, Writer fw) throws IOException {
@@ -1234,13 +902,10 @@ public class VDPTextWriter extends TextRecordWriter {
 				writeContext(ndxContext, fw);
 				break;
 			default:
-				//fw.write("    Record:\n");
 				FieldNodeBase nameNode = r.getChildrenByName("Name");
 				if(nameNode != null) {
 					fw.write("    "+ ((StringFieldNode)nameNode).getValue()+ ":\n");
 				}
-//				fw.write("    " + r.getName() + "\n");
-				//writeFields(r, fw);
 				break;
 		}
 	}
@@ -1249,6 +914,7 @@ public class VDPTextWriter extends TextRecordWriter {
 		Iterator<FieldNodeBase> fi = r.getChildren().iterator();
 		while (fi.hasNext()) {
 			FieldNodeBase n = (FieldNodeBase) fi.next();
+			preCheckAndChangeRowState(n);
 			if(n.getParent().getState() == ComparisonState.RECIGNORE) {
 				n.setState(ComparisonState.RECIGNORE);
 			}
@@ -1256,9 +922,6 @@ public class VDPTextWriter extends TextRecordWriter {
 				n.setState(ComparisonState.CPPONLY);
 			}
 			writeFieldNameValuePair(n, fw, compareMode);
-			// if(n.getFieldNodeType() == FieldNodeType.CONTEXT) {
-			// 	writeContext(n, fw);
-			// }
 		}
 	}
 
@@ -1329,6 +992,7 @@ public class VDPTextWriter extends TextRecordWriter {
 		ignoreTheseDiffs.put("Physical_Files_name", true); 
 		ignoreTheseDiffs.put("Physical_Files_lfName", true); 
 		ignoreTheseDiffs.put("Logical_Records_lrName", true); 
+		ignoreTheseDiffs.put("Logical_Records_primaryKey", true); 
 		ignoreTheseDiffs.put("LR_Fields_recordId", true); 
 		ignoreTheseDiffs.put("LR_Fields_ordinalPosition", true); 
 		ignoreTheseDiffs.put("LR_Fields_mask", true); 
