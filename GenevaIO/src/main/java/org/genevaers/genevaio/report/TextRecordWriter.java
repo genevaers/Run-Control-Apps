@@ -136,8 +136,8 @@ public abstract class TextRecordWriter {
 	}
 
 	protected void writeManualFieldDiff(String indent, String name, String value, String diff, Writer fw) throws IOException {
-			fw.write(String.format("%s%-21s VDPOLD: %s\n", indent, name, value));
-			fw.write(String.format("%s%-21s VDPNEW: %s\n", indent, name, diff));
+			fw.write(String.format("%sVDPOLD: %-20s %s\n", indent, name, value));
+			fw.write(String.format("%sVDPNEW: %-20s %s\n", indent, name, diff));
 	}
 
 	protected void writeSubheading(String h, Writer fw) throws IOException {

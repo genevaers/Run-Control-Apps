@@ -135,12 +135,6 @@ public class ViewDiffTextWriter {
 		if(vccsn.getState() != ComparisonState.INSTANCE) {
 			writeViewColumnSourcesDiffs(w, vccsn, fw, compareMode);
 		}
-		StringFieldNode logic = (StringFieldNode) vc.getChildrenByName("LogicText");
-		if(logic.getState() == ComparisonState.DIFF) {
-					String logicNew = "\n" + logic.getValue();
-					String logicdOld = "\n" + logic.getDiffValue();
-					w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Logic Text", logicdOld, logicNew, fw);
-		}
 
 	}
 
@@ -220,28 +214,135 @@ public class ViewDiffTextWriter {
 		while (vcsi.hasNext()) {
 			FieldNodeBase vcs = vcsi.next();
 			//switch on source type and vary what is printed
-			String srcType = ((StringFieldNode)vcs.getChildrenByName("SourceType")).getValue();
+			StringFieldNode srcTypeNode = (StringFieldNode)vcs.getChildrenByName("SourceType");
+			if(srcTypeNode.getState() == ComparisonState.DIFF) {
+				w.writeManualField(VDPTextWriter.DDDINDENT, "VDPOLD: Column Source Field", srcTypeNode.getDiffValue(), fw, false);
+				writeOldViewColumnSource(w, vcs, fw, srcTypeNode.getDiffValue());
+				w.writeManualField(VDPTextWriter.DDDINDENT, "VDPNEW: Column Source Field", srcTypeNode.getValue(), fw, false);
+				writeNewViewColumnSource(w, vcs, fw, srcTypeNode.getValue());
+			} else {
+				writeSrcType(w, fw, compareMode, vcs, srcTypeNode.getValue());
+			}
+		}
+	}
+
+	private static void writeOldViewColumnSource(VDPTextWriter w, FieldNodeBase vcs, Writer fw, String srcType) throws IOException {
+		
+			//switch on source type and vary what is printed
 			switch(srcType) {
 				case "CONSTANT":
-					w.writeManualField(VDPTextWriter.DDDINDENT, "Column Source Type", "Constant", fw, compareMode);
-					w.writeFieldNameValuePairWithOveride(vcs.getChildrenByName("SrcValue"), VDPTextWriter.DDDINDENT,"Value", fw, compareMode);
+					w.writeFieldNameValuePairWithOveride(vcs.getChildrenByName("SrcValue"), VDPTextWriter.DDDINDENT,"Value", fw, false);
 					break;
-				case "EVENTLR":
-					NumericFieldNode lrfidf = (NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId");
-					int lrfidNew = lrfidf.getValue();
-					int lrfidOld = lrfidf.getDiffValue();
-					
-					String newFiledName = Repository.getFields().get(lrfidNew).getName();
-					String oldFiledName = Repository.getFields().get(lrfidOld).getName();
-					w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Column Source Field", oldFiledName, newFiledName, fw);
-					break;
+				case "EVENTLR": {
+					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getDiffValue();
+					String fieldName = Repository.getFields().get(lrfid).getName();
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Column Source Field", fieldName, fw, false);
+				}
+				break;
 				case "FRMLA":
-					StringFieldNode logic = (StringFieldNode)vcs.getChildrenByName("LogicText");
-					String logicNew = logic.getValue();
-					String logicdOld = logic.getDiffValue();
-					w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Logic Text", logicdOld, logicNew, fw);
+				case "LOGICTEXT":
+					StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Logic Text", logic.getValue(), fw, false);
+					break;
+				case "LOOKUP": {
+					int joinid = ((NumericFieldNode)vcs.getChildrenByName("SrcJoinId")).getDiffValue();
+					int lrid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrId")).getDiffValue();
+					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getDiffValue();
+					String jn = Repository.getLookups().get(joinid).getName();
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Lookup Path", jn, fw, false);
+					String fieldName = Repository.getFields().get(lrfid).getName();
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Lookup Field", fieldName, fw, false);
+				}
 					break;
 			}
+	}
+
+	private static void writeNewViewColumnSource(VDPTextWriter w, FieldNodeBase vcs, Writer fw, String srcType) throws IOException {
+		
+			//switch on source type and vary what is printed
+			switch(srcType) {
+				case "CONSTANT":
+					w.writeFieldNameValuePairWithOveride(vcs.getChildrenByName("SrcValue"), VDPTextWriter.DDDINDENT,"Value", fw, false);
+					break;
+				case "EVENTLR": {
+					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getValue();
+					String fieldName = Repository.getFields().get(lrfid).getName();
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Column Source Field", fieldName, fw, false);
+				}
+				break;
+				case "FRMLA":
+				case "LOGICTEXT":
+					StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Logic Text", logic.getValue(), fw, false);
+					break;
+				case "LOOKUP": {
+					int joinid = ((NumericFieldNode)vcs.getChildrenByName("SrcJoinId")).getValue();
+					int lrid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrId")).getValue();
+					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getValue();
+					String jn = Repository.getLookups().get(joinid).getName();
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Lookup Path", jn, fw, false);
+					String fieldName = Repository.getFields().get(lrfid).getName();
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Lookup Field", fieldName, fw, false);
+				}
+					break;
+			}
+	}
+
+	private static void writeSrcType(VDPTextWriter w, Writer fw, boolean compareMode, FieldNodeBase vcs, String srcType) throws IOException {
+		switch(srcType) {
+			case "CONSTANT":
+				w.writeManualField(VDPTextWriter.DDDINDENT, "Column Source Type", "Constant", fw, compareMode);
+				w.writeFieldNameValuePairWithOveride(vcs.getChildrenByName("SrcValue"), VDPTextWriter.DDDINDENT,"Value", fw, compareMode);
+				break;
+			case "EVENTLR": {
+				NumericFieldNode lrfidf = (NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId");
+				int lrfidNew = lrfidf.getValue();
+				int lrfidOld = lrfidf.getDiffValue();
+				
+				String newFiledName = Repository.getFields().get(lrfidNew).getName();
+				String oldFiledName = Repository.getFields().get(lrfidOld).getName();
+				w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Column Source Field", oldFiledName, newFiledName, fw);
+				}
+				break;
+			case "FRMLA":
+			case "LOGICTEXT":
+				StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+				if(logic.getState() == ComparisonState.DIFF) {
+							String logicNew = "\n" + logic.getValue();
+							String logicdOld = "\n" + logic.getDiffValue();
+							w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Logic Text", logicdOld, logicNew, fw);
+				}
+				// StringFieldNode logic = (StringFieldNode)vcs.getChildrenByName("LogicText");
+				// String logicNew = logic.getValue();
+				// String logicdOld = logic.getDiffValue();
+				// w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Logic Text", logicdOld, logicNew, fw);
+				break;
+			case "LOOKUP": {
+				w.writeManualField(VDPTextWriter.DDDINDENT, "Column Source Type", "Lookup Field", fw, compareMode);
+				NumericFieldNode joinid = (NumericFieldNode)vcs.getChildrenByName("SrcJoinId");
+				NumericFieldNode lrn = (NumericFieldNode)vcs.getChildrenByName("ViewSrcLrId");
+				NumericFieldNode fn = (NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId");
+				if(joinid.getState() == ComparisonState.DIFF) {
+					String newjname = Repository.getLookups().get(joinid.getValue()).getName();
+					String oldjname = Repository.getLookups().get(joinid.getDiffValue()).getName();
+					w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Lookup Path", oldjname, newjname, fw);
+				} else {
+					String jname = Repository.getLookups().get(joinid.getValue()).getName();
+					//just report lookup name
+					w.writeManualField(VDPTextWriter.DDDINDENT, "Lookup Path", jname, fw, compareMode);
+				}
+				if(lrn.getState() == ComparisonState.DIFF) {
+					//lookup join name in repo
+				}
+				if(fn.getState() == ComparisonState.DIFF) {
+					String newFieldName = Repository.getFields().get(fn.getValue()).getName();
+					String oldFieldName = Repository.getFields().get(fn.getDiffValue()).getName();
+					w.writeManualFieldDiff(VDPTextWriter.DDDINDENT, "Lookup Field", oldFieldName, newFieldName, fw);
+				} else {
+
+				}
+			}
+				break;
 		}
 	}
 }

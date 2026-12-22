@@ -745,6 +745,8 @@ public class VDPTextWriter extends TextRecordWriter {
 		if(calc != null) {
 			writeFieldNameValuePairWithOveride(calc, VDPTextWriter.DDINDENT,"Calculation", fw, compareMode);
 		}
+		StringFieldNode stt = (StringFieldNode)(vc.getChildrenByName("SubtotalType"));
+		writeManualField(VDPTextWriter.DDINDENT, "SubtotalType", stt.getValue(), fw, compareMode);
 		String extractArea = ((StringFieldNode)vc.getChildrenByName("ExtractArea")).getValue();
 		if(extractArea.equalsIgnoreCase("Sortkey")) {
 			ContextNode sk = (ContextNode) vc.getChildrenByName("SortKey");
@@ -752,6 +754,9 @@ public class VDPTextWriter extends TextRecordWriter {
 		}
 		ContextNode vccsn = (ContextNode) vc.getChildrenByName("ColumnSources");
 		writeViewColumnSources(vccsn, fw, compareMode);
+		//Probably only want this when source is logic text?
+		// StringFieldNode logic = (StringFieldNode) vc.getChildrenByName("LogicText");
+		// writeManualField(VDPTextWriter.DDDINDENT, "Logic Text", logic.getValue(), fw, compareMode);
 
 	}
 	void writeSortKey(FieldNodeBase sk, Writer fw, boolean compareNode) throws IOException {
@@ -784,11 +789,29 @@ public class VDPTextWriter extends TextRecordWriter {
 					writeManualField(DDDINDENT, "Column Source Type", "Constant", fw, compareMode);
 					writeFieldNameValuePairWithOveride(vcs.getChildrenByName("SrcValue"), DDDINDENT,"Value", fw, compareMode);
 					break;
-				case "EVENTLR":
+				case "EVENTLR": {
 					writeManualField(DDDINDENT, "Column Source Type", "Source File Field", fw, compareMode);
 					
 					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getValue();
 					writeManualField(DDDINDENT, "Column Source Field", currentViewLR.findFromFieldsByID(lrfid).getName(), fw, compareMode);
+				}
+				break;
+				case "FRMLA":
+				case "LOGICTEXT":
+					writeManualField(DDDINDENT, "Column Source Type", srcType, fw, compareMode);
+					StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+					writeManualField(VDPTextWriter.DDDINDENT, "Logic Text", logic.getValue(), fw, compareMode);
+					break;
+				case "LOOKUP": {
+					int joinid = ((NumericFieldNode)vcs.getChildrenByName("SrcJoinId")).getValue();
+					int lrid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrId")).getValue();
+					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getValue();
+					writeManualField(DDDINDENT, "Column Source Type", "Lookup Field", fw, compareMode);
+					String jn = Repository.getLookups().get(joinid).getName();
+					writeManualField(DDDINDENT, "Lookup Path", jn, fw, compareMode);
+					String fieldName = Repository.getFields().get(lrfid).getName();
+					writeManualField(VDPTextWriter.DDDINDENT, "Lookup Field", fieldName, fw, compareMode);
+				}
 					break;
 			}
 			
