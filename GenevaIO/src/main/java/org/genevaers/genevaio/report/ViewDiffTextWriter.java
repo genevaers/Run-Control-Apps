@@ -27,6 +27,7 @@ import org.genevaers.genevaio.fieldnodes.FieldNodeBase;
 import org.genevaers.genevaio.fieldnodes.NumericFieldNode;
 import org.genevaers.genevaio.fieldnodes.StringFieldNode;
 import org.genevaers.repository.Repository;
+import org.genevaers.repository.components.UserExit;
 
 /**
  * Writes the View differences found when comparing two VDPs.
@@ -59,20 +60,100 @@ public class ViewDiffTextWriter {
 		
 		//There is always an extract phase - there may be a format phase too
 		ContextNode ext = (ContextNode) view.getChildrenByName("Extract Phase");
-		if(ext.getState() == ComparisonState.DIFF) {
-			w.writeExtractPhase(view, fw, compareMode);
-		}
-		ContextNode fmtp = (ContextNode) view.getChildrenByName("Format Phase");
-		if(fmtp.getState() == ComparisonState.DIFF) {
+		// if(ext.getState() == ComparisonState.DIFF) {
+			writeExtractPhaseDiffs(w, view, fw, compareMode);
+		// }
+		// ContextNode fmtp = (ContextNode) view.getChildrenByName("Format Phase");
+		// if(fmtp.getState() == ComparisonState.DIFF) {
 			if(vtype.equalsIgnoreCase("Summary") || vtype.equalsIgnoreCase("Detail")) {
-				w.writeFormatPhase(view, fw, compareMode);
+				writeFormatPhaseDiffs(w, view, fw, compareMode);
 			}
-		}
+		// }
 		ContextNode vss = (ContextNode) view.getChildrenByName("Sources");
 		if(vss.getState() == ComparisonState.DIFF) {
 			w.writeViewSources(view, fw, compareMode);
 		}
 		writeViewColumnDiffs(w, view, fw, compareMode);
+	}
+
+	static void writeExtractPhaseDiffs(VDPTextWriter w, FieldNodeBase view, Writer fw, boolean compareMode) throws IOException {
+		//For diff tree to work we need to add the context node with the diff state
+		//So this needs to be done at reader stage when building the tree
+		//This means the manual stuff will disappear?
+		//getNodes and precheck state
+		boolean diff = false;
+		StringFieldNode aggf = (StringFieldNode)view.getChildrenByName("ExtractSummarized");
+		diff = diff || aggf.isNotInstance(); 
+		FieldNodeBase efn = view.getChildrenByName("ExtractFileNumber");
+		diff= diff || efn.isNotInstance();
+		NumericFieldNode maxr = (NumericFieldNode)view.getChildrenByName("MaxExtractSummaryRecords");
+		diff = diff || maxr.isNotInstance();
+		NumericFieldNode recs = (NumericFieldNode)view.getChildrenByName("ExtractMaxRecCount");
+		diff = diff || recs.isNotInstance();
+		NumericFieldNode wein = (NumericFieldNode) view.getChildrenByName("WriteExitId");
+		diff = diff || wein.isNotInstance();
+		StringFieldNode wepn = (StringFieldNode) view.getChildrenByName("WriteExitParams");
+		diff = diff || wepn.isNotInstance();
+		//Format of this should change to follow the workbench
+		//Record Aggregation section
+		//Output Record Limit section
+		if(diff) {
+			w.writeSubheading("Extract Phase", fw);
+			String agg = aggf.getValue();
+			if(aggf.isNotInstance()) {
+				w.writeManualFieldDiff(VDPTextWriter.DINDENT, "Record Aggregation", aggf.getDiffValue().equalsIgnoreCase("True") ? "1" : "0", aggf.getValue().equalsIgnoreCase("True") ? "1" : "0",fw);
+			}
+
+			w.writeFieldNameValuePairWithOveride(efn, VDPTextWriter.DINDENT,"File Number", fw, compareMode);
+			w.writeFieldNameValuePairWithOveride(maxr, VDPTextWriter.DINDENT,"Buffer Size", fw, compareMode);
+			w.writeFieldNameValuePairWithOveride(recs, VDPTextWriter.DINDENT,"Output Limit", fw, compareMode);
+			if(wein != null && wein.isNotInstance()) {
+				UserExit newex = Repository.getUserExits().get(wein.getValue());
+				UserExit oldex = Repository.getUserExits().get(wein.getDiffValue());
+				String newexName = newex != null ? newex.getName() : "";
+				String oldexName = oldex != null ? oldex.getName() : "";
+				w.writeManualFieldDiff(VDPTextWriter.DINDENT, "User Exit Name", oldexName, newexName, fw);
+			}
+			w.writeFieldNameValuePairWithOveride(wepn, VDPTextWriter.DINDENT,"User Exit Parameters", fw, compareMode);
+		}
+	}
+
+	static void writeFormatPhaseDiffs(VDPTextWriter w, FieldNodeBase view, Writer fw, boolean compareMode) throws IOException {
+		boolean diff = false;
+		ContextNode outfc = (ContextNode) view.getChildrenByName("Output");		
+		FieldNodeBase outf = outfc.getChildren().get(0);
+		diff = diff || outfc.isNotInstance();
+		NumericFieldNode fein = (NumericFieldNode) view.getChildrenByName("FormatExitId");
+		diff = diff || fein.isNotInstance();
+		StringFieldNode fepn = (StringFieldNode) view.getChildrenByName("FormatExitParams");
+		diff = diff || fepn.isNotInstance();
+		if(diff) {
+			w.writeSubheading("Format Phase", fw);
+			//writeContext(ext, fw);
+			
+			w.writeFieldNameValuePairWithOveride(outf.getChildrenByName("LogicalFilename"), VDPTextWriter.DINDENT,"Output Logical File", fw, compareMode);
+			w.writeFieldNameValuePairWithOveride(outf.getChildrenByName("Name"), VDPTextWriter.DINDENT,"Output Physical File", fw, compareMode);
+			if(fein != null && fein.isNotInstance()) {
+				UserExit newex = Repository.getUserExits().get(fein.getValue());
+				UserExit oldex = Repository.getUserExits().get(fein.getDiffValue());
+				String newexName = newex != null ? newex.getName() : "";
+				String oldexName = oldex != null ? oldex.getName() : "";
+				w.writeManualFieldDiff(VDPTextWriter.DINDENT, "User Exit Name", oldexName, newexName, fw);
+			}
+		}
+		w.writeFieldNameValuePairWithOveride(fepn, VDPTextWriter.DINDENT,"User Exit Parameters", fw, compareMode);
+		w.writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractMaxRecCount"), VDPTextWriter.DINDENT,"Output Limit", fw, compareMode);
+		w.writeFieldNameValuePairWithOveride(outf.getChildrenByName("FieldDelimiter"), VDPTextWriter.DINDENT,"Field Delimiter", fw, compareMode);
+		w.writeFieldNameValuePairWithOveride(outf.getChildrenByName("TextDelimiter"), VDPTextWriter.DINDENT,"String Delimiter", fw, compareMode);
+		w.writeFieldNameValuePairWithOveride(view.getChildrenByName("GenerateDelimitedHeader"), VDPTextWriter.DINDENT,"Include a header row", fw, compareMode);
+		StringFieldNode ffn = (StringFieldNode) view.getChildrenByName("FormatFilter");
+		if(ffn != null) {
+			w.writeFieldNameValuePairWithOveride(view.getChildrenByName("FormatFilter"), VDPTextWriter.DINDENT,"Record Filter", fw, compareMode);
+		}
+	}
+
+	private static boolean precheckFormatDiffs() {
+		return true;
 	}
 
 	static void writeViewColumnDiffs(VDPTextWriter w, FieldNodeBase view, Writer fw, boolean compareMode) throws IOException {
@@ -220,8 +301,6 @@ public class ViewDiffTextWriter {
 				writeOldViewColumnSource(w, vcs, fw, srcTypeNode.getDiffValue());
 				w.writeManualField(VDPTextWriter.DDDINDENT, "VDPNEW: Column Source Field", srcTypeNode.getValue(), fw, false);
 				writeNewViewColumnSource(w, vcs, fw, srcTypeNode.getValue());
-			} else {
-				writeSrcType(w, fw, compareMode, vcs, srcTypeNode.getValue());
 			}
 		}
 	}
@@ -241,7 +320,7 @@ public class ViewDiffTextWriter {
 				break;
 				case "FRMLA":
 				case "LOGICTEXT":
-					StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+					StringFieldNode logic = (StringFieldNode) vcs.getChildrenByName("LogicText");
 					w.writeManualField(VDPTextWriter.DDDINDENT, "Logic Text", logic.getValue(), fw, false);
 					break;
 				case "LOOKUP": {
@@ -272,7 +351,7 @@ public class ViewDiffTextWriter {
 				break;
 				case "FRMLA":
 				case "LOGICTEXT":
-					StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+					StringFieldNode logic = (StringFieldNode) vcs.getChildrenByName("LogicText");
 					w.writeManualField(VDPTextWriter.DDDINDENT, "Logic Text", logic.getValue(), fw, false);
 					break;
 				case "LOOKUP": {
@@ -306,7 +385,7 @@ public class ViewDiffTextWriter {
 				break;
 			case "FRMLA":
 			case "LOGICTEXT":
-				StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+				StringFieldNode logic = (StringFieldNode) vcs.getChildrenByName("LogicText");
 				if(logic.getState() == ComparisonState.DIFF) {
 							String logicNew = "\n" + logic.getValue();
 							String logicdOld = "\n" + logic.getDiffValue();

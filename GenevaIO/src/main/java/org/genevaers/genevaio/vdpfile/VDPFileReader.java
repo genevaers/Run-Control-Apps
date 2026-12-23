@@ -101,6 +101,7 @@ public class VDPFileReader{
 	private static Map<Integer, FieldNodeBase> lrNodes = new TreeMap<>();
 	private static Map<Integer, FieldNodeBase> viewNodes = new TreeMap<>();
 	private static Map<Integer, FieldNodeBase> columnNodes = new TreeMap<>();
+	private static Map<Integer, FieldNodeBase> columnSourceNodes = new TreeMap<>();
 
 	private ContextNode pfContext;
 
@@ -408,6 +409,27 @@ public class VDPFileReader{
 					FieldNodeBase cn = columnNodes.get(vcs.getColumnId());
 					ContextNode columnSourceContext = (ContextNode) cn.getChildrenByName("ColumnSources");
 					vdpObject.addRecordNodes(columnSourceContext, compare);
+
+					//Do we already know about this vcs?
+					// FieldNodeBase existingVCS = columnSourceNodes.get(vcs.getRecordId());
+					// if(existingVCS != null) {
+					// 	//compare the new vcs to the existing
+					// 	columnSourceContext.add(existingVCS, compare);
+					// } else {
+					// 	vdpObject.addRecordNodes(columnSourceContext, compare);
+					// }
+
+					// //Need same as view column logic
+					// //which is really based on compare
+					//  FieldNodeBase vcsToUse = columnSourceContext.getChildren().getLast();
+					// FieldNodeBase oldColSource = columnSourceNodes.putIfAbsent(vcs.getRecordId(), vcsToUse);
+					// if(oldColSource != null) {
+					// 	vcsToUse = oldColSource;
+					// }
+					// columnSourceContext.add(vcsToUse, compare);
+
+					//We can't use the last the second time around
+					columnSourceNodes.putIfAbsent(vcs.getRecordId(), columnSourceContext.getChildren().getLast());
 					}
 				break;
 			case VDPRecord.VDP_FORMAT_OUTPUT_FILE:
@@ -436,11 +458,22 @@ public class VDPFileReader{
 			case VDPRecord.VDP_COLUMN_LOGIC: {
 				VDPColumnLogic clr = (VDPColumnLogic) vdpObject;
 				StringFieldNode logic = new StringFieldNode("LogicText", clr.getLogic());
-				int colid = Repository.getViews().get(clr.getViewId()).getColumnNumber(clr.getColumnId()).getComponentId();
-				FieldNodeBase cn = columnNodes.get(colid);
-				if(cn != null) {
-					cn.add(logic, compare);
+				//Don't add to the column
+				//Add to the correct viewcolumn source
+				//We need to find it ... 
+				FieldNodeBase vcsn = columnSourceNodes.get(clr.getRecordId());
+				if(vcsn != null) {
+					vcsn.add(logic, compare);
 				}
+				}
+				break;
+			case VDPRecord.VDP_FORMAT_FILTER_LOGIC: {
+					VDPFormatFilterLogic ffr = (VDPFormatFilterLogic) vdpObject;
+					StringFieldNode logic = new StringFieldNode("FormatFilter", ffr.getLogic());
+					if(currentViewID != ffr.getViewId()) {
+						currentViewNode = (RecordNode) viewNodes.get(ffr.getViewId());
+					}
+					currentViewNode.add(logic, compare);
 				}
 				break;
 

@@ -97,7 +97,7 @@ public abstract class TextRecordWriter {
 
 	protected void writeFieldNameValuePairWithOveride(FieldNodeBase f, String indent, String override, Writer fw, boolean compareMode) throws IOException {
 			if(compareMode) {
-				if(f.getState() == ComparisonState.DIFF) {
+				if(f.isNotInstance()) {
 					numDiffs++;
 					switch(f.getFieldNodeType()) {
 						case NUMBERFIELD:

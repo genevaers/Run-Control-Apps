@@ -793,13 +793,14 @@ public class VDPTextWriter extends TextRecordWriter {
 					writeManualField(DDDINDENT, "Column Source Type", "Source File Field", fw, compareMode);
 					
 					int lrfid = ((NumericFieldNode)vcs.getChildrenByName("ViewSrcLrFieldId")).getValue();
-					writeManualField(DDDINDENT, "Column Source Field", currentViewLR.findFromFieldsByID(lrfid).getName(), fw, compareMode);
+					String fieldName = Repository.getFields().get(lrfid).getName();
+					writeManualField(DDDINDENT, "Column Source Field", fieldName, fw, compareMode);
 				}
 				break;
 				case "FRMLA":
 				case "LOGICTEXT":
 					writeManualField(DDDINDENT, "Column Source Type", srcType, fw, compareMode);
-					StringFieldNode logic = (StringFieldNode) vcs.getParent().getParent().getChildrenByName("LogicText");
+					StringFieldNode logic = (StringFieldNode) vcs.getChildrenByName("LogicText");
 					writeManualField(VDPTextWriter.DDDINDENT, "Logic Text", logic.getValue(), fw, compareMode);
 					break;
 				case "LOOKUP": {
@@ -858,23 +859,22 @@ public class VDPTextWriter extends TextRecordWriter {
 		//Output Record Limit section
 		ContextNode ext = (ContextNode) view.getChildrenByName("Extract Phase");
 		writeContext(ext, fw);
-		if(compareMode && ext.getState() == ComparisonState.DIFF) {
-			StringFieldNode aggf = (StringFieldNode)view.getChildrenByName("ExtractSummarized");
-			if(compareMode) {
-				if(aggf.getState() == ComparisonState.DIFF) {
-					boolean aggTrue = aggf.getValue().equalsIgnoreCase("True");
-					writeManualFieldDiff(DINDENT, "Record Aggregation",  aggTrue ? "1" : "0",  aggTrue ? "0" : "1", fw);
-				}
-			}
-			else {
-				String agg = aggf.getValue();
-				writeManualField(DINDENT, "Record Aggregation", agg.equalsIgnoreCase("True") ? "1" : "0", fw, compareMode);
-			}
+		StringFieldNode aggf = (StringFieldNode)view.getChildrenByName("ExtractSummarized");
+		String agg = aggf.getValue();
+		writeManualField(DINDENT, "Record Aggregation", agg.equalsIgnoreCase("True") ? "1" : "0", fw, compareMode);
 
-			writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractFileNumber"), DINDENT,"File Number", fw, compareMode);
-			writeFieldNameValuePairWithOveride(view.getChildrenByName("MaxExtractSummaryRecords"), DINDENT,"Buffer Size", fw, compareMode);
-			writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractMaxRecCount"), DINDENT,"Output Limit", fw, compareMode);
+		writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractFileNumber"), DINDENT,"File Number", fw, compareMode);
+		writeFieldNameValuePairWithOveride(view.getChildrenByName("MaxExtractSummaryRecords"), DINDENT,"Buffer Size", fw, compareMode);
+		writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractMaxRecCount"), DINDENT,"Output Limit", fw, compareMode);
+		NumericFieldNode wein = (NumericFieldNode) view.getChildrenByName("WriteExitId");
+		StringFieldNode wepn = (StringFieldNode) view.getChildrenByName("WriteExitParams");
+		if(wein.getValue() != 0) {
+			UserExit ex = Repository.getUserExits().get(wein.getValue());
+			writeManualField(DINDENT, "User Exit Name", ex.getName(), fw, compareMode);
+		} else {
+			writeManualField(DINDENT, "User Exit Name", "None", fw, compareMode);
 		}
+		writeFieldNameValuePairWithOveride(wepn, DINDENT,"User Exit Parameters", fw, compareMode);
 	}
 
 	void writeFormatPhase(FieldNodeBase view, Writer fw, boolean compareMode2) throws IOException {
@@ -885,13 +885,23 @@ public class VDPTextWriter extends TextRecordWriter {
 		writeFieldNameValuePairWithOveride(outf.getChildrenByName("LogicalFilename"), DINDENT,"Output Logical File", fw, compareMode);
 		writeFieldNameValuePairWithOveride(outf.getChildrenByName("Name"), DINDENT,"Output Physical File", fw, compareMode);
 		//Need to come back to these 
-		writeManualField(DINDENT, "User Exit Name", "TBD", fw, compareMode);
-		writeManualField(DINDENT, "User Exit Parameters", "TBD", fw, compareMode);
+		NumericFieldNode wein = (NumericFieldNode) view.getChildrenByName("FormatExitId");
+		StringFieldNode wepn = (StringFieldNode) view.getChildrenByName("FormatExitParams");
+		if(wein.getValue() != 0) {
+			UserExit ex = Repository.getUserExits().get(wein.getValue());
+			writeManualField(DINDENT, "User Exit Name", ex.getName(), fw, compareMode);
+		} else {
+			writeManualField(DINDENT, "User Exit Name", "None", fw, compareMode);
+		}
+		writeFieldNameValuePairWithOveride(wepn, DINDENT,"User Exit Parameters", fw, compareMode);
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractMaxRecCount"), DINDENT,"Output Limit", fw, compareMode);
 		writeFieldNameValuePairWithOveride(outf.getChildrenByName("FieldDelimiter"), DINDENT,"Field Delimiter", fw, compareMode);
 		writeFieldNameValuePairWithOveride(outf.getChildrenByName("TextDelimiter"), DINDENT,"String Delimiter", fw, compareMode);
 		writeFieldNameValuePairWithOveride(view.getChildrenByName("GenerateDelimitedHeader"), DINDENT,"Include a header row", fw, compareMode);
-		writeFieldNameValuePairWithOveride(view.getChildrenByName("ExtractMaxRecCount"), DINDENT,"Record Filter", fw, compareMode);
+		StringFieldNode ffn = (StringFieldNode) view.getChildrenByName("FormatFilter");
+		if(ffn != null) {
+			writeFieldNameValuePairWithOveride(view.getChildrenByName("FormatFilter"), VDPTextWriter.DINDENT,"Record Filter", fw, compareMode);
+		}
 
 	}
 
@@ -948,7 +958,7 @@ public class VDPTextWriter extends TextRecordWriter {
 		}
 	}
 
-	private void writeContext(FieldNodeBase context, Writer fw) throws IOException {
+	void writeContext(FieldNodeBase context, Writer fw) throws IOException {
 		if(compareMode) {
 
 		} else {

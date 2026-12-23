@@ -73,6 +73,10 @@ public class FieldNodeBase {
         this.state = state;
     }
 
+    public boolean isNotInstance() {
+        return  state != ComparisonState.INSTANCE && state != ComparisonState.IGNORED;
+    }
+
     public FieldNodeBase getParent() {
         return parent;
     }
