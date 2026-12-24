@@ -625,6 +625,11 @@ public class VDPTextWriter extends TextRecordWriter {
 		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
 				writeView(c, fw);
 			}
+		} else if(recordType == VDPRecord.VDP_PHYSICAL_FILE) {
+			if(recordId < 900000) {
+		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
+				writePFProperties(this, c, fw);
+			}
 
 		} else {
 		    fw.write(String.format("\n%s (%d)\n", name, recordId));
@@ -655,6 +660,12 @@ public class VDPTextWriter extends TextRecordWriter {
 		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
 				ViewDiffTextWriter.writeViewPropertyDiffs(this, c, fw);
 			}
+		} else if(recordType == VDPRecord.VDP_PHYSICAL_FILE) {
+			if(recordId < 900000) {
+		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
+				writePFProperties(this, c, fw);
+			}
+
 
 		} else {
 		    fw.write(String.format("\n%s (%d)\n", name, recordId));
@@ -662,7 +673,39 @@ public class VDPTextWriter extends TextRecordWriter {
 	}
 
 	
-    private void writeLogicalRecord(FieldNodeBase r, Writer fw) throws IOException {
+    private void writePFProperties(VDPTextWriter vdpTextWriter, FieldNodeBase c, Writer fw) throws IOException {
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("Name"), INDENT,"Name", fw, compareMode);
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("LogicalFilename"), INDENT,"Logical Filename", fw, compareMode);
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("FileType"), INDENT,"File Type", fw, compareMode);
+		StringFieldNode acmn = (StringFieldNode) c.getChildrenByName("AccessMethod");
+		writeFieldNameValuePairWithOveride(acmn, INDENT,"Access Method", fw, compareMode);
+		NumericFieldNode exidn = (NumericFieldNode) c.getChildrenByName("ReadExitID");
+		StringFieldNode epn = (StringFieldNode) c.getChildrenByName("ReadExitIDParm");
+		UserExit ex = Repository.getUserExits().get(exidn.getValue());
+		if(compareMode && exidn.isNotInstance()) {
+			UserExit oldex = Repository.getUserExits().get(exidn.getDiffValue());
+			writeManualFieldDiff(INDENT, "Read Exit", oldex != null ? oldex.getName() : "", ex != null ? ex.getName() : "", fw);
+		} else {
+			writeManualField(INDENT, "Read Exit", ex != null ? ex.getName() : "", fw, compareMode);
+		}
+		writeFieldNameValuePairWithOveride(epn, INDENT,"Read Exit Parameters", fw, compareMode);
+
+		if(acmn.getValue().equalsIgnoreCase("DB2SQ")) {
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("DatabaseConnection"), INDENT,"Db2 Subsystem", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("InputDDName"), INDENT,"DDName", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("SqlText"), INDENT,"Sql Text", fw, compareMode);
+		} else {
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("InputDDName"), INDENT,"Input DDName", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("DataSetName"), INDENT,"Data Set Name", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("MinimumLength"), INDENT,"Min Record Length", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("MaximumLength"), INDENT,"Max Record Length", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("OutputDDName"), INDENT,"Output DDName", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("Recfm"), INDENT,"RECFM", fw, compareMode);
+			writeFieldNameValuePairWithOveride(c.getChildrenByName("Lrecl"), INDENT,"LRECL", fw, compareMode);
+		}
+	}
+
+	private void writeLogicalRecord(FieldNodeBase r, Writer fw) throws IOException {
 		writeFields(r, fw);
 		FieldNodeBase fieldsContext = r.getChildrenByName("Fields");
 		writeContext(fieldsContext, fw);
@@ -947,7 +990,7 @@ public class VDPTextWriter extends TextRecordWriter {
 		Iterator<FieldNodeBase> fi = r.getChildren().iterator();
 		while (fi.hasNext()) {
 			FieldNodeBase n = (FieldNodeBase) fi.next();
-			preCheckAndChangeRowState(n);
+//			preCheckAndChangeRowState(n);
 			if(n.getParent().getState() == ComparisonState.RECIGNORE) {
 				n.setState(ComparisonState.RECIGNORE);
 			}
@@ -955,6 +998,7 @@ public class VDPTextWriter extends TextRecordWriter {
 				n.setState(ComparisonState.CPPONLY);
 			}
 			writeFieldNameValuePair(n, fw, compareMode);
+			writeFieldNameValuePairWithOveride(n, DINDENT,n.getName(), fw, compareMode);
 		}
 	}
 

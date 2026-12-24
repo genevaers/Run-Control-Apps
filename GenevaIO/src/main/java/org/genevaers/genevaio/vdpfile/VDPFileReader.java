@@ -409,26 +409,6 @@ public class VDPFileReader{
 					FieldNodeBase cn = columnNodes.get(vcs.getColumnId());
 					ContextNode columnSourceContext = (ContextNode) cn.getChildrenByName("ColumnSources");
 					vdpObject.addRecordNodes(columnSourceContext, compare);
-
-					//Do we already know about this vcs?
-					// FieldNodeBase existingVCS = columnSourceNodes.get(vcs.getRecordId());
-					// if(existingVCS != null) {
-					// 	//compare the new vcs to the existing
-					// 	columnSourceContext.add(existingVCS, compare);
-					// } else {
-					// 	vdpObject.addRecordNodes(columnSourceContext, compare);
-					// }
-
-					// //Need same as view column logic
-					// //which is really based on compare
-					//  FieldNodeBase vcsToUse = columnSourceContext.getChildren().getLast();
-					// FieldNodeBase oldColSource = columnSourceNodes.putIfAbsent(vcs.getRecordId(), vcsToUse);
-					// if(oldColSource != null) {
-					// 	vcsToUse = oldColSource;
-					// }
-					// columnSourceContext.add(vcsToUse, compare);
-
-					//We can't use the last the second time around
 					columnSourceNodes.putIfAbsent(vcs.getRecordId(), columnSourceContext.getChildren().getLast());
 					}
 				break;
@@ -485,17 +465,6 @@ public class VDPFileReader{
 		}
 		return added;
 	}
-
-	// private ViewFieldNode checkAndGetViewNode(int viewID) {
-	// 	if(currentViewID != viewID) {
-	// 		currentViewID = viewID;
-	// 		currentViewNode = new ViewFieldNode();
-	// 		currentViewNode.setName("View" + viewID);
-	// 		currentViewNode.setTypeNumber(1000);
-	// 		currentViewNode = (ViewFieldNode) recordsRoot.add(currentViewNode, compare);
-	// 	}
-	// 	return currentViewNode;
-	// }
 
 	private VDPFileObject makeAndStoreReportHeader(VDPFileRecordReader recordReader, FileRecord rec) throws Exception {
 		VDPHeader vh =  new VDPHeader();
