@@ -103,13 +103,7 @@ public class RunControlWriter {
         gen.setRecordType(VDPRecord.VDP_GENERATION);
         gen.setAsciiInd(System.getProperty("os.name").startsWith("z") ? false : true);
         gen.setBigEndianInd(true);
-        DateFormat dateFormat1 = new SimpleDateFormat("YYYYMMdd");
-        Date dt = Repository.getGenerationTime();
-        DateFormat dateFormat = new SimpleDateFormat("YYYY-MM-dd");
-        DateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
-        gen.setDate(dateFormat.format(dt));
-        gen.setRunDate(dateFormat1.format(dt));
-        gen.setTime(timeFormat.format(dt));
+        setGenerationTimestamp(gen, Repository.getGenerationTime());
         gen.setDescription("Java MR91 via " + GersConfigration.getInputType());
         gen.setPadding4("");
         gen.setPadding5("");
@@ -120,6 +114,16 @@ public class RunControlWriter {
         return gen;
     }
 
+
+    // Use calendar years, not week-based years, in both VDP date fields.
+    static void setGenerationTimestamp(VDPGenerationRecord gen, Date dt) {
+        DateFormat dateFormat1 = new SimpleDateFormat("yyyyMMdd");
+        DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
+        DateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
+        gen.setDate(dateFormat.format(dt));
+        gen.setRunDate(dateFormat1.format(dt));
+        gen.setTime(timeFormat.format(dt));
+    }
 
     private void setRecordNumbers(VDPGenerationRecord gen) {
         gen.setInputFileCount(Repository.getNumberOfRequiredPhysicalFiles());
