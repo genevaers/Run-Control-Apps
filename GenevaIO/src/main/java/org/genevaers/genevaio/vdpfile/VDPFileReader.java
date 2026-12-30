@@ -33,6 +33,8 @@ import com.google.common.flogger.StackSize;
 import org.genevaers.genevaio.fieldnodes.ContextNode;
 import org.genevaers.genevaio.fieldnodes.FieldNodeBase;
 import org.genevaers.genevaio.fieldnodes.MetadataNode;
+import org.genevaers.genevaio.fieldnodes.NoComponentNode;
+import org.genevaers.genevaio.fieldnodes.NumericFieldNode;
 import org.genevaers.genevaio.fieldnodes.RecordNode;
 import org.genevaers.genevaio.fieldnodes.RootTypeFactory;
 import org.genevaers.genevaio.fieldnodes.StringFieldNode;
@@ -60,6 +62,7 @@ import org.genevaers.repository.components.ViewSortKey;
 import org.genevaers.repository.components.ViewSource;
 import org.genevaers.repository.components.enums.JustifyId;
 import org.genevaers.utilities.GersConfigration;
+import org.jspecify.annotations.NonNull;
 
 public class VDPFileReader{
     private static final FluentLogger logger = FluentLogger.forEnclosingClass();
@@ -89,6 +92,8 @@ public class VDPFileReader{
 
 	private RecordNode currentTypeRoot;
 	private int currentLRID;
+	private int currentLookupID;
+	private int currentLKStep;
 
 	private ContextNode lrContext; 
 	private FieldNodeBase lrsroot;
@@ -106,8 +111,14 @@ public class VDPFileReader{
 	private ContextNode pfContext;
 
 	private ContextNode lkContext;
+	private ContextNode lkStepsContext;
+	private ContextNode lkStepContext;
 
 	private ContextNode vwContext;
+
+	private ContextNode lookupsContext;
+
+	private ContextNode stepSources;
 
 
 	
@@ -343,11 +354,38 @@ public class VDPFileReader{
 				vdpObject.addRecordNodes(lrIndexContext, compare);
 				break;
 			case VDPRecord.VDP_LOOKUP:
-				if(lkContext == null) {
-					lkContext = new ContextNode("Lookups"); 
+				if(lookupsContext == null) {
+					lookupsContext = new ContextNode("Lookups"); 
+					recordsRoot.add(lookupsContext, compare);
 				}
-				FieldNodeBase lkroot = recordsRoot.add(lkContext, compare);
-				vdpObject.addRecordNodes(lkroot, compare);
+				VDPLookupPathKey lkKey = (VDPLookupPathKey) vdpObject;
+				//Add Lookup
+				//Add Step
+				//Add key to step
+				int lkId = lkKey.getRecordId();
+				if(currentLookupID != lkId) {
+					lkContext = new ContextNode("Lookup");
+					lkContext.add(new StringFieldNode("Name", lkKey.getJoinName()), compare);
+					lkContext.add(new NumericFieldNode("ID", lkKey.getRecordId()), compare);
+					// lkContext.add(new NumericFieldNode("Target LR ID", lkKey.getTargetLrId()), compare);
+					// lkContext.add(new NumericFieldNode("Target LF ID", lkKey.getInputFileId()), compare);
+					lkStepsContext = new ContextNode("Steps");
+					lkContext.add(lkStepsContext, compare);
+					lookupsContext.add(lkContext, compare);
+				}
+				if(lkKey.getStepNbr() != currentLKStep) {
+					lkStepContext = new ContextNode("Step");
+					lkStepContext.setContexString(String.format("Step %d", lkKey.getStepNbr()));
+					lkStepContext.add(new NumericFieldNode("Target LR ID", lkKey.getTargetLrId()), compare);
+					lkStepContext.add(new NumericFieldNode("Target LF ID", lkKey.getInputFileId()), compare);
+					stepSources = new ContextNode("Sources");
+					lkStepContext.add(stepSources, compare);
+					lkStepsContext.add(lkStepContext, compare);
+					currentLKStep = lkKey.getStepNbr();
+				}
+				ContextNode keyContext = new ContextNode(String.format("Source %d", lkKey.getSequenceNbr()));
+				stepSources.add(keyContext, compare);
+				vdpObject.addRecordNodes(keyContext, compare);
 				break;
 			case VDPRecord.VDP_VIEW:{
 				if(vwContext == null) {

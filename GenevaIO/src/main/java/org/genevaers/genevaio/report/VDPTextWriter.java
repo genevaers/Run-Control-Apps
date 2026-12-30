@@ -45,6 +45,7 @@ import org.genevaers.genevaio.fieldnodes.StringFieldNode;
 import org.genevaers.genevaio.vdpfile.record.VDPRecord;
 import org.genevaers.genevaio.fieldnodes.FieldNodeBase.FieldNodeType;
 import org.genevaers.repository.Repository;
+import org.genevaers.repository.components.LRField;
 import org.genevaers.repository.components.LogicalFile;
 import org.genevaers.repository.components.LogicalRecord;
 import org.genevaers.repository.components.PhysicalFile;
@@ -196,16 +197,16 @@ public class VDPTextWriter extends TextRecordWriter {
 		if(recordsRoot.getState() == ComparisonState.DIFF) {
 			writeDiffReport(recordsRoot,fw);
 		} else {
-		// writeHeader(generated, fw);
-		// writeSummary(recordsRoot,fw);
-		// writeViewSummaries(recordsRoot, fw);
-		// writeLookupSummaries(recordsRoot, fw);
-		// writeLRSummaries(recordsRoot, fw);
-		// if(compareMode == false) {
-		// 	writeExitSummaries(recordsRoot, fw);
-		// 	writeLfSummaries(recordsRoot, fw);
-		// 	writePfSummaries(recordsRoot, fw);
-		// }
+		writeHeader(generated, fw);
+		writeSummary(recordsRoot,fw);
+		writeViewSummaries(recordsRoot, fw);
+		writeLookupSummaries(recordsRoot, fw);
+		writeLRSummaries(recordsRoot, fw);
+		if(compareMode == false) {
+			writeExitSummaries(recordsRoot, fw);
+			writeLfSummaries(recordsRoot, fw);
+			writePfSummaries(recordsRoot, fw);
+		}
 			writeContent(recordsRoot,fw);
 		}
 		writeComparisonSummary(recordsRoot, fw);
@@ -217,7 +218,7 @@ public class VDPTextWriter extends TextRecordWriter {
         Iterator<FieldNodeBase> fi = recordsRoot.getChildren().iterator();
         while (fi.hasNext()) {
             FieldNodeBase n = (FieldNodeBase) fi.next();
-			if(n.getState() == ComparisonState.DIFF) {
+			if(n.getState() == ComparisonState.DIFF && !n.getName().startsWith("Gene")) {
             	writeComponentDiffs(n, fw);
 			}
         }
@@ -584,10 +585,18 @@ public class VDPTextWriter extends TextRecordWriter {
 		fw.write(String.format("\nVDP Entries\n"));
 		fw.write(String.format(  "===========\n"));
         Iterator<FieldNodeBase> fi = recordsRoot.getChildren().iterator();
-        while (fi.hasNext()) {
-            FieldNodeBase n = (FieldNodeBase) fi.next();
-            writeComponents(n, fw);
-        }
+		writeComponents(recordsRoot.getChildrenByName("Control Records"), fw);
+		writeComponents(recordsRoot.getChildrenByName("Physical Files"), fw);
+		writeComponents(recordsRoot.getChildrenByName("Logical Records"), fw);
+		FieldNodeBase lks = recordsRoot.getChildrenByName("Lookups");
+		if(lks != null) {
+			writeComponents(lks, fw);
+		}
+		writeComponents(recordsRoot.getChildrenByName("Views"), fw);
+        // while (fi.hasNext()) {
+        //     FieldNodeBase n = (FieldNodeBase) fi.next();
+        //     writeComponents(n, fw);
+        // }
 	}
 
 
@@ -606,38 +615,135 @@ public class VDPTextWriter extends TextRecordWriter {
 	
 
 	private void writeComponentEntries(FieldNodeBase c, Writer fw) throws IOException {
-		Iterator<FieldNodeBase> fi = c.getChildren().iterator();
-		FieldNodeBase nameNode = c.getChildrenByName("Name");
-		String name = null;
-		if(nameNode != null) {
-		 	int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
-			name = ((StringFieldNode)nameNode).getValue();
-		}
-		int recordType = ((NumericFieldNode)c.getChildrenByName("Record Type")).getValue();
-		int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
-		if(recordType == VDPRecord.VDP_LOGICAL_RECORD) {
-			if(recordId < 900000 && !name.startsWith("Ref Generation LR")) {
-				fw.write(String.format("\n%s (%d)\n", name, recordId));
-				writeLogicalRecord(c, fw);
-			}
-		} else if(recordType == VDPRecord.VDP_VIEW) {
-			if(recordId < 900000) {
-		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
-				writeView(c, fw);
-			}
-		} else if(recordType == VDPRecord.VDP_PHYSICAL_FILE) {
-			if(recordId < 900000) {
-		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
-				writePFProperties(this, c, fw);
-			}
-
+		if(c.getName().equalsIgnoreCase("Lookup")) {
+			//Lookups are structured differently
+			writeLookup(c, fw);
 		} else {
-		    fw.write(String.format("\n%s (%d)\n", name, recordId));
+			Iterator<FieldNodeBase> fi = c.getChildren().iterator();
+			FieldNodeBase nameNode = c.getChildrenByName("Name");
+			String name = null;
+			if(nameNode != null) {
+				int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
+				name = ((StringFieldNode)nameNode).getValue();
+			}
+			int recordType = ((NumericFieldNode)c.getChildrenByName("Record Type")).getValue();
+			int recordId = ((NumericFieldNode)c.getChildrenByName("RecordId")).getValue();
+			if(recordType == VDPRecord.VDP_LOGICAL_RECORD) {
+				if(recordId < 900000 && !name.startsWith("Ref Generation LR")) {
+					fw.write(String.format("\n%s (%d)\n", name, recordId));
+					writeLogicalRecord(c, fw);
+				}
+			} else if(recordType == VDPRecord.VDP_VIEW) {
+				if(recordId < 900000) {
+					fw.write(String.format("\n%s (%d)\n", name, recordId));
+					writeView(c, fw);
+				}
+			} else if(recordType == VDPRecord.VDP_PHYSICAL_FILE) {
+				if(recordId < 900000) {
+					fw.write(String.format("\n%s (%d)\n", name, recordId));
+					writePFProperties(this, c, fw);
+				}
+
+			} else if(recordType == VDPRecord.VDP_CONTROL) {
+				fw.write(String.format("\n%s (%d)\n", name, recordId));
+				writeControlRecord(c, fw);
+			} else if(recordType == VDPRecord.VDP_LOOKUP) {
+				fw.write(String.format("\n%s (%d)\n", name, recordId));
+				writeLookup(c, fw);
+			} else {
+	//		    fw.write(String.format("\n%s (%d)\n", name, recordId));
+			}
+			// while (fi.hasNext()) {
+			// 	FieldNodeBase n = (FieldNodeBase) fi.next();
+			// 	preCheckAndChangeRowState(n);
+		// }
 		}
-		while (fi.hasNext()) {
-			FieldNodeBase n = (FieldNodeBase) fi.next();
-			preCheckAndChangeRowState(n);
+	}
+
+	private void writeLookup(FieldNodeBase c, Writer fw) throws IOException {
+		NumericFieldNode idNode = (NumericFieldNode) c.getChildrenByName("ID");
+		StringFieldNode nameNode = (StringFieldNode) c.getChildrenByName("Name");
+		fw.write(String.format("\n%s (%d)\n", nameNode.getValue(), idNode.getValue()));
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("Name"), INDENT,"Name", fw, compareMode);
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("ID"), INDENT,"ID", fw, compareMode);
+		ContextNode steps = (ContextNode) c.getChildrenByName("Steps");
+		fw.write(String.format("  %s\n", steps.getContexString()));
+		Iterator<FieldNodeBase> stepi = steps.getChildren().iterator();
+		while (stepi.hasNext()) {
+			ContextNode step = (ContextNode) stepi.next();
+			writeLookupStep(step, fw);
 		}
+	}
+
+	private void writeLookupStep(ContextNode step, Writer fw) throws IOException {
+		fw.write(String.format("%s%s\n", DINDENT, step.getContexString()));
+		LogicalRecord targlr = Repository.getLogicalRecords().get(((NumericFieldNode)step.getChildrenByName("Target LR ID")).getValue());
+		writeManualField(INDENT, "  Target LR", targlr.getName(), fw, compareMode);
+		LogicalFile targlf = Repository.getLogicalFiles().get(((NumericFieldNode)step.getChildrenByName("Target LF ID")).getValue());
+		if(targlf != null) {
+			writeManualField(INDENT, "  Target LF", targlf.getName(), fw, compareMode);
+		} else {
+			writeManualField(INDENT, "  Target LF", "not found", fw, compareMode);
+		}
+		ContextNode sources = (ContextNode) step.getChildrenByName("Sources");
+		Iterator<FieldNodeBase> srci = sources.getChildren().iterator();
+		while (srci.hasNext()) {
+			ContextNode src = (ContextNode) srci.next();
+			fw.write(String.format("%s%s\n", DINDENT, src.getContexString()));
+			writeLookupSource(src, fw);
+		}
+	}
+
+	private void writeLookupSource(ContextNode source, Writer fw) throws IOException {
+		FieldNodeBase record = source.getChildren().get(0);
+		//Details here depend on derived source type
+		StringFieldNode sym = (StringFieldNode)record.getChildrenByName("SymbolicName");
+		NumericFieldNode field = (NumericFieldNode) record.getChildrenByName("FieldId");
+		if(field.getValue() > 0) {
+			NumericFieldNode srclrid = (NumericFieldNode)record.getChildrenByName("SourceLrId");
+			LogicalRecord sourcelr = Repository.getLogicalRecords().get(srclrid.getValue());
+			writeManualField(INDENT, "    Source LR", sourcelr.getName(), fw, compareMode);
+			LRField lrfield = Repository.getFields().get(field.getValue());
+			writeManualField(INDENT, "    Field", lrfield.getName(), fw, compareMode);
+		} else if (sym.getValue().length() > 0) {
+			writeManualField(INDENT, "    Symbol", sym.getValue(), fw, compareMode);
+		} else {
+			StringFieldNode val = (StringFieldNode)record.getChildrenByName("Value");
+			writeManualField(INDENT, "    Constant", val.getValue(), fw, compareMode);
+		}
+		fw.write("      Data Attributes\n");
+		writeFieldNameValuePairWithOveride(record.getChildrenByName("Datatype"), DDDINDENT,"Data Type", fw, compareMode);
+		writeFieldNameValuePairWithOveride(record.getChildrenByName("FieldLength"), DDDINDENT,"Length", fw, compareMode);
+		writeFieldNameValuePairWithOveride(record.getChildrenByName("DateTimeFormat"), DDDINDENT,"Date/Time Format", fw, compareMode);
+		writeFieldNameValuePairWithOveride(record.getChildrenByName("Rounding"), DDDINDENT,"Scale Factor", fw, compareMode);
+		writeFieldNameValuePairWithOveride(record.getChildrenByName("DecimalCount"), DDDINDENT,"Decimal Places", fw, compareMode);
+		writeFieldNameValuePairWithOveride(record.getChildrenByName("Signed"), DDDINDENT,"Signed", fw, compareMode);
+		writeFieldNameValuePairWithOveride(record.getChildrenByName("DecimalCount"), DDDINDENT,"Decimal Places", fw, compareMode);
+        //    JoinName             SAFR_VDPDIFF_Test_Case_037_Target_from_Source
+        //    StepNumber           1
+        //    TargetLrId           1962
+        //    SourceLrId           1960
+        //    FieldId              108266
+        //    Datatype             ALPHANUMERIC
+        //    Signed               False
+        //    StartPosition        0
+        //    FieldLength          5
+        //    OrdinalPosition      1
+        //    DecimalCount         0
+        //    Rounding             0
+        //    DateTimeFormat       NONE
+        //    Justification        LEFT
+        //    Mask                 
+        //    ValueLength          0
+        //    Value                
+        //    SymbolicName         
+	}
+
+	private void writeControlRecord(FieldNodeBase c, Writer fw) throws IOException {
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("Name"), INDENT,"Name", fw, compareMode);
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("FirstFiscalMonth"), INDENT,"First Fiscal Month", fw, compareMode);
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("BeginningPeriod"), INDENT,"Beginning Period", fw, compareMode);
+		writeFieldNameValuePairWithOveride(c.getChildrenByName("EndingPeriod"), INDENT,"Ending Period", fw, compareMode);
 	}
 
 	private void writeComponentDiffEntires(FieldNodeBase c, Writer fw) throws IOException {
@@ -665,10 +771,6 @@ public class VDPTextWriter extends TextRecordWriter {
 		    	fw.write(String.format("\n%s (%d)\n", name, recordId));
 				writePFProperties(this, c, fw);
 			}
-
-
-		} else {
-		    fw.write(String.format("\n%s (%d)\n", name, recordId));
 		}
 	}
 
@@ -706,11 +808,43 @@ public class VDPTextWriter extends TextRecordWriter {
 	}
 
 	private void writeLogicalRecord(FieldNodeBase r, Writer fw) throws IOException {
-		writeFields(r, fw);
+//		writeFields(r, fw);
+		writeFieldNameValuePairWithOveride(r.getChildrenByName("Name"), INDENT,"Name", fw, compareMode);
+		NumericFieldNode exidn = (NumericFieldNode) r.getChildrenByName("Lookup Exit ID");
+		StringFieldNode epn = (StringFieldNode) r.getChildrenByName("Lookup Exit Parameters");
+		UserExit ex = Repository.getUserExits().get(exidn.getValue());
+		if(compareMode && exidn.isNotInstance()) {
+			UserExit oldex = Repository.getUserExits().get(exidn.getDiffValue());
+			writeManualFieldDiff(INDENT, "Lookup Exit", oldex != null ? oldex.getName() : "", ex != null ? ex.getName() : "", fw);
+		} else {
+			writeManualField(INDENT, "Lookup Exit", ex != null ? ex.getName() : "", fw, compareMode);
+		}
+		writeFieldNameValuePairWithOveride(epn, INDENT,"Lookup Exit Params", fw, compareMode);
 		FieldNodeBase fieldsContext = r.getChildrenByName("Fields");
-		writeContext(fieldsContext, fw);
+		fw.write(String.format("  %s\n", ((ContextNode) fieldsContext).getContexString()));
+		writeLRFields(fieldsContext, fw);
+		//writeContext(fieldsContext, fw);
 		FieldNodeBase ndxContext = r.getChildrenByName("Indexes");
-		writeContext(ndxContext, fw);
+		fw.write(String.format("  %s\n", ((ContextNode) ndxContext).getContexString()));
+		//writeContext(ndxContext, fw);
+	}
+
+	private void writeLRFields(FieldNodeBase fieldsContext, Writer fw) throws IOException {
+		Iterator<FieldNodeBase> fi = fieldsContext.getChildren().iterator();
+		while(fi.hasNext()) {
+			writeLRField(fi.next(), fw);
+		}
+	}
+
+	private void writeLRField(FieldNodeBase f, Writer fw) throws IOException {
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("Name"), INDENT,"Name", fw, compareMode);
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("Data Type"), DINDENT,"Data Type", fw, compareMode);
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("Fixed Position"), DINDENT,"Position", fw, compareMode);
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("Length"), DINDENT,"Length", fw, compareMode);
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("DateTimeFormat"), DINDENT,"Date/Time format", fw, compareMode);
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("Signed"), DINDENT,"Signed", fw, compareMode);
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("Decimal Places"), DINDENT,"Decimal Places", fw, compareMode);
+		writeFieldNameValuePairWithOveride(f.getChildrenByName("Scaling Factor"), DINDENT,"Scaling", fw, compareMode);
 	}
 
 	private void writeView(FieldNodeBase view, Writer fw) throws IOException {
@@ -998,21 +1132,21 @@ public class VDPTextWriter extends TextRecordWriter {
 				n.setState(ComparisonState.CPPONLY);
 			}
 			writeFieldNameValuePair(n, fw, compareMode);
-			writeFieldNameValuePairWithOveride(n, DINDENT,n.getName(), fw, compareMode);
+//			writeFieldNameValuePairWithOveride(n, DINDENT,n.getName(), fw, compareMode);
 		}
 	}
 
 	void writeContext(FieldNodeBase context, Writer fw) throws IOException {
-		if(compareMode) {
+		// if(compareMode) {
 
-		} else {
+		// } else {
 			fw.write(String.format("%s\n", ((ContextNode) context).getContexString()));
 			Iterator<FieldNodeBase> ci = context.getChildren().iterator();
 			while (ci.hasNext()) {
 				FieldNodeBase n = (FieldNodeBase) ci.next();
 				writeRecord(n, fw);
 			}
-		}
+//		}
 	}
 
 	protected  void preCheckAndChangeRowState(FieldNodeBase r) {
