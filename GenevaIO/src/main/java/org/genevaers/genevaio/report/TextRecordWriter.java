@@ -65,7 +65,6 @@ public abstract class TextRecordWriter {
 				case METADATA:
 					break;
 				case CONTEXT:
-//				fw.write(String.format("%s\n", ((ContextNode) f).getContexString()));
 					break;
 				case NOCOMPONENT:
 					break;
@@ -104,7 +103,6 @@ public abstract class TextRecordWriter {
 							NumericFieldNode nf = (NumericFieldNode) f;
 							fw.write(String.format("%sVDPOLD: %-20s %d\n", indent, override, nf.getDiffValue()));
 							fw.write(String.format("%sVDPNEW: %-20s %d\n", indent, override, nf.getValue()));
-							//fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((NumericFieldNode) f).getValueString()));
 						break;
 						case STRINGFIELD:
 							fw.write(String.format("%sVDPOLD: %-20s %s\n", indent, override,((StringFieldNode) f).getDiffValue( )));
@@ -118,11 +116,9 @@ public abstract class TextRecordWriter {
 				switch(f.getFieldNodeType()) {
 					case NUMBERFIELD:
 						fw.write(String.format("%s%-20s %s\n", indent, override,((NumericFieldNode) f).getValueString()));
-						//fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((NumericFieldNode) f).getValueString()));
 					break;
 					case STRINGFIELD:
 						fw.write(String.format("%s%-20s %s\n", indent, override,((StringFieldNode) f).getValue( )));
-	//					fw.write(String.format("%s    %-20s %s\n", highlightDiff(f, compareMode), override,((StringFieldNode) f).getValue( )));
 						break;
 					default:
 						break;

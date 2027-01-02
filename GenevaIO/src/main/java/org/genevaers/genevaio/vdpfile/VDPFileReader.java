@@ -107,18 +107,19 @@ public class VDPFileReader{
 	private static Map<Integer, FieldNodeBase> viewNodes = new TreeMap<>();
 	private static Map<Integer, FieldNodeBase> columnNodes = new TreeMap<>();
 	private static Map<Integer, FieldNodeBase> columnSourceNodes = new TreeMap<>();
+	private static Map<Integer, FieldNodeBase> lookupNodes = new TreeMap<>();
 
 	private ContextNode pfContext;
 
-	private ContextNode lkContext;
-	private ContextNode lkStepsContext;
-	private ContextNode lkStepContext;
+	private FieldNodeBase currentlk;
+	private FieldNodeBase lkStepsContext;
+	private FieldNodeBase lkStepContext;
 
 	private ContextNode vwContext;
 
-	private ContextNode lookupsContext;
+	private FieldNodeBase lookupsContext;
 
-	private ContextNode stepSources;
+	private FieldNodeBase stepSources;
 
 
 	
@@ -356,35 +357,39 @@ public class VDPFileReader{
 			case VDPRecord.VDP_LOOKUP:
 				if(lookupsContext == null) {
 					lookupsContext = new ContextNode("Lookups"); 
-					recordsRoot.add(lookupsContext, compare);
 				}
+				lookupsContext = recordsRoot.add(lookupsContext, compare);
 				VDPLookupPathKey lkKey = (VDPLookupPathKey) vdpObject;
 				//Add Lookup
 				//Add Step
 				//Add key to step
 				int lkId = lkKey.getRecordId();
 				if(currentLookupID != lkId) {
-					lkContext = new ContextNode("Lookup");
-					lkContext.add(new StringFieldNode("Name", lkKey.getJoinName()), compare);
-					lkContext.add(new NumericFieldNode("ID", lkKey.getRecordId()), compare);
+					currentLookupID = lkId;
+					currentlk = lookupNodes.computeIfAbsent(lkId, lk -> makeLookupNode(lkId));
+					currentlk.add(new StringFieldNode("Name", lkKey.getJoinName()), compare);
+					currentlk.add(new NumericFieldNode("RecordId", lkKey.getRecordId()), compare);
+					currentlk.add(new NumericFieldNode("Record Type", lkKey.getRecordType()), compare);
 					// lkContext.add(new NumericFieldNode("Target LR ID", lkKey.getTargetLrId()), compare);
 					// lkContext.add(new NumericFieldNode("Target LF ID", lkKey.getInputFileId()), compare);
-					lkStepsContext = new ContextNode("Steps");
-					lkContext.add(lkStepsContext, compare);
-					lookupsContext.add(lkContext, compare);
+					lkStepsContext = currentlk.getChildrenByName("Steps");
+					lookupsContext.add(currentlk, compare);
 				}
 				if(lkKey.getStepNbr() != currentLKStep) {
-					lkStepContext = new ContextNode("Step");
-					lkStepContext.setContexString(String.format("Step %d", lkKey.getStepNbr()));
+					//if we're in compae mode the currect step should alread exist
+					//we need to make the currentlkStep the one matching the record 
+					String stepName =String.format("Step %d", lkKey.getStepNbr());
+					//lkStepsContext.computeIfAbsent(lkId, lk -> makeLookupNode(lkId));
+					lkStepContext = new ContextNode(stepName);
+					lkStepContext = lkStepsContext.add(lkStepContext, compare);
 					lkStepContext.add(new NumericFieldNode("Target LR ID", lkKey.getTargetLrId()), compare);
 					lkStepContext.add(new NumericFieldNode("Target LF ID", lkKey.getInputFileId()), compare);
 					stepSources = new ContextNode("Sources");
-					lkStepContext.add(stepSources, compare);
-					lkStepsContext.add(lkStepContext, compare);
+					stepSources = lkStepContext.add(stepSources, compare);
 					currentLKStep = lkKey.getStepNbr();
 				}
-				ContextNode keyContext = new ContextNode(String.format("Source %d", lkKey.getSequenceNbr()));
-				stepSources.add(keyContext, compare);
+				FieldNodeBase keyContext = new ContextNode(String.format("Source %d", lkKey.getSequenceNbr()));
+				keyContext = stepSources.add(keyContext, compare);
 				vdpObject.addRecordNodes(keyContext, compare);
 				break;
 			case VDPRecord.VDP_VIEW:{
@@ -475,7 +480,7 @@ public class VDPFileReader{
 
 			case VDPRecord.VDP_COLUMN_LOGIC: {
 				VDPColumnLogic clr = (VDPColumnLogic) vdpObject;
-				StringFieldNode logic = new StringFieldNode("LogicText", clr.getLogic());
+				StringFieldNode logic = new StringFieldNode("LogicText", "\n" +clr.getLogic());
 				//Don't add to the column
 				//Add to the correct viewcolumn source
 				//We need to find it ... 
@@ -502,6 +507,12 @@ public class VDPFileReader{
 				break;
 		}
 		return added;
+	}
+
+	private FieldNodeBase makeLookupNode(int lkId) {
+		FieldNodeBase lkn = new ContextNode("Lookup_" + lkId);
+		lkn.add(new ContextNode("Steps"), compare);
+		return lkn;
 	}
 
 	private VDPFileObject makeAndStoreReportHeader(VDPFileRecordReader recordReader, FileRecord rec) throws Exception {
